@@ -1,0 +1,164 @@
+package dev.gridwatch.net;
+
+import dev.gridwatch.block.entity.ControllerBlockEntity;
+import dev.gridwatch.block.entity.DisplayBlockEntity;
+import dev.gridwatch.block.entity.MonitorBlockEntity;
+import dev.gridwatch.block.entity.PartitionBlockEntity;
+import dev.gridwatch.client.ClientHooks;
+import dev.gridwatch.data.GridSnapshot;
+import dev.gridwatch.data.SegmentStat;
+import dev.gridwatch.energy.FlowTracker;
+import dev.gridwatch.grid.DeviceNode;
+import dev.gridwatch.grid.GridInstance;
+import dev.gridwatch.grid.GridManager;
+import dev.gridwatch.grid.Segment;
+import dev.gridwatch.grid.WirelessLinks;
+import dev.gridwatch.logic.Role;
+import dev.gridwatch.logic.ScheduleRule;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import org.jetbrains.annotations.Nullable;
+
+public final class ModNetwork {
+    private static final double MAX_DIST_SQ = 64 * 64;
+
+    private ModNetwork() {
+    }
+
+    public static void register(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar r = event.registrar("1");
+        r.playToServer(Payloads.Subscribe.TYPE, Payloads.Subscribe.CODEC, ModNetwork::onSubscribe);
+        r.playToServer(Payloads.PartitionConfig.TYPE, Payloads.PartitionConfig.CODEC, ModNetwork::onPartitionConfig);
+        r.playToServer(Payloads.PartitionRule.TYPE, Payloads.PartitionRule.CODEC, ModNetwork::onPartitionRule);
+        r.playToServer(Payloads.ControllerConfig.TYPE, Payloads.ControllerConfig.CODEC, ModNetwork::onControllerConfig);
+        r.playToServer(Payloads.DisplayConfig.TYPE, Payloads.DisplayConfig.CODEC, ModNetwork::onDisplayConfig);
+        r.playToServer(Payloads.AnalyzerQuery.TYPE, Payloads.AnalyzerQuery.CODEC, ModNetwork::onAnalyzerQuery);
+        r.playToClient(Payloads.Snapshot.TYPE, Payloads.Snapshot.CODEC, (p, ctx) -> ClientHooks.onSnapshot(p));
+        r.playToClient(Payloads.AnalyzerInfo.TYPE, Payloads.AnalyzerInfo.CODEC, (p, ctx) -> ClientHooks.onAnalyzerInfo(p));
+    }
+
+    @Nullable
+    private static ServerLevel near(IPayloadContext ctx, BlockPos pos) {
+        if (!(ctx.player() instanceof ServerPlayer sp)) return null;
+        ServerLevel level = sp.serverLevel();
+        if (!level.isLoaded(pos) || sp.distanceToSqr(pos.getCenter()) > MAX_DIST_SQ) return null;
+        return level;
+    }
+
+    /** Resolves monitor, controller or display to the grid it shows. */
+    @Nullable
+    public static GridInstance resolveGrid(ServerLevel level, BlockPos pos) {
+        var be = level.getBlockEntity(pos);
+        if (be instanceof MonitorBlockEntity || be instanceof ControllerBlockEntity) return GridManager.get(level, pos);
+        if (be instanceof DisplayBlockEntity d && level.getBlockEntity(d.masterPos()) instanceof DisplayBlockEntity m && m.link() != null) {
+            ServerLevel target = level.getServer().getLevel(m.link().dimension());
+            if (target != null && target.isLoaded(m.link().pos())) {
+                var tbe = target.getBlockEntity(m.link().pos());
+                if (tbe instanceof MonitorBlockEntity || tbe instanceof ControllerBlockEntity) return GridManager.get(target, m.link().pos());
+            }
+        }
+        return null;
+    }
+
+    private static void onSubscribe(Payloads.Subscribe p, IPayloadContext ctx) {
+        ServerLevel level = near(ctx, p.pos());
+        if (level == null) return;
+        GridInstance grid = resolveGrid(level, p.pos());
+        GridSnapshot snap = grid == null ? new GridSnapshot() : grid.snapshot(p.focus(), p.range(), p.devices());
+        ctx.reply(new Payloads.Snapshot(p.pos(), snap));
+    }
+
+    private static void onPartitionConfig(Payloads.PartitionConfig p, IPayloadContext ctx) {
+        ServerLevel level = near(ctx, p.pos());
+        if (level != null && level.getBlockEntity(p.pos()) instanceof PartitionBlockEntity be) {
+            be.configure(p.name(), p.priority(), p.color(), p.on(), p.direction(), p.redstoneMode());
+        }
+    }
+
+    private static void onPartitionRule(Payloads.PartitionRule p, IPayloadContext ctx) {
+        ServerLevel level = near(ctx, p.controller());
+        if (level == null || !(level.getBlockEntity(p.controller()) instanceof ControllerBlockEntity)) return;
+        GridInstance grid = GridManager.get(level, p.controller());
+        GlobalPos part = GlobalPos.of(level.dimension(), p.partition());
+        if (!grid.topology().partitions.containsKey(part)) return;
+        PartitionBlockEntity pbe = grid.partition(part);
+        if (pbe != null) pbe.setControl(new ScheduleRule(ScheduleRule.Mode.byId(p.mode()), p.a(), p.b(), p.invert()), p.maxRate());
+    }
+
+    private static void onControllerConfig(Payloads.ControllerConfig p, IPayloadContext ctx) {
+        ServerLevel level = near(ctx, p.pos());
+        if (level != null && level.getBlockEntity(p.pos()) instanceof ControllerBlockEntity be) {
+            be.configure(p.enabled(), p.thresholds(), p.hysteresis(), p.name());
+        }
+    }
+
+    private static void onDisplayConfig(Payloads.DisplayConfig p, IPayloadContext ctx) {
+        ServerLevel level = near(ctx, p.pos());
+        if (level != null && level.getBlockEntity(p.pos()) instanceof DisplayBlockEntity be
+                && level.getBlockEntity(be.masterPos()) instanceof DisplayBlockEntity master) {
+            master.configure(p.view(), p.focus(), p.range());
+        }
+    }
+
+    private static void onAnalyzerQuery(Payloads.AnalyzerQuery p, IPayloadContext ctx) {
+        ServerLevel level = near(ctx, p.pos());
+        if (level == null) return;
+        BlockPos pos = p.pos();
+        GlobalPos gp = GlobalPos.of(level.dimension(), pos);
+        String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString();
+        IEnergyStorage cap = null;
+        for (var d : net.minecraft.core.Direction.values()) {
+            cap = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, d);
+            if (cap != null) break;
+        }
+        if (cap == null) cap = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, null);
+        boolean partition = level.getBlockEntity(pos) instanceof PartitionBlockEntity;
+        if (cap == null && !partition && !(level.getBlockEntity(pos) instanceof MonitorBlockEntity)
+                && !(level.getBlockEntity(pos) instanceof ControllerBlockEntity)) {
+            ctx.reply(new Payloads.AnalyzerInfo(pos, false, id, Role.UNKNOWN.ordinal(), 0, 0, 0, 0, false, false, "", 0, 0, 0, 0, 0, 0));
+            return;
+        }
+        GridInstance grid = GridManager.find(gp);
+        if (grid == null) grid = GridManager.get(level, pos);
+        grid.touch();
+        DeviceNode node = grid.topology().nodes.get(gp);
+        Segment seg = grid.topology().segmentOf(gp);
+        int role = node != null ? node.role.ordinal() : partition ? Role.GRIDWATCH.ordinal() : Role.UNKNOWN.ordinal();
+        float in = node != null ? node.rateIn : 0, out = node != null ? node.rateOut : 0;
+        if (node == null) {
+            FlowTracker.Counter c = FlowTracker.get(level.dimension(), pos);
+            if (c != null && partition && level.getBlockEntity(pos) instanceof PartitionBlockEntity pbe) {
+                in = pbe.rateDown();
+                out = pbe.rateUp();
+            }
+        }
+        String segName = "";
+        int color = 0xFFE8892B, priority = 0, state = SegmentStat.ROOT;
+        boolean root = true;
+        if (seg != null && seg.partition != null) {
+            root = false;
+            PartitionBlockEntity pbe = grid.partition(seg.partition);
+            if (pbe != null) {
+                segName = pbe.name().isEmpty() ? "@" + seg.partition.pos().toShortString() : pbe.name();
+                color = pbe.color();
+                priority = pbe.priority();
+                state = pbe.stateCode();
+            }
+        } else if (grid.controller() != null) {
+            segName = grid.controller().gridName();
+        }
+        int channel = WirelessLinks.get(level.getServer()).channelOf(gp);
+        int stored = cap != null ? cap.getEnergyStored() : 0, capacity = cap != null ? cap.getMaxEnergyStored() : 0;
+        if (partition) capacity = 0;
+        ctx.reply(new Payloads.AnalyzerInfo(pos, true, id, role, stored, capacity, in, out, seg != null, root, segName, color,
+                priority, state, channel, grid.topology().nodes.size(), grid.topology().segments.size()));
+    }
+}

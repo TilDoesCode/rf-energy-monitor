@@ -1,0 +1,112 @@
+package dev.gridwatch.data;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+
+/** Live numbers of one segment; "sub" values include all nested subnets. */
+public final class SegmentStat {
+    public static final byte ON = 0, MANUAL_OFF = 1, RULE_OFF = 2, SHED = 3, ROOT = 4, REDSTONE_OFF = 5, LIMITED = 6;
+
+    public long id;
+    public long parentId;
+    public String name = "";
+    public int priority;
+    public int color;
+    public BlockPos partitionPos;
+    public byte state = ROOT;
+    public int producers, consumers, storages, cables, others;
+    public long stored, capacity;
+    public float production, consumption, flowIn, flowOut;
+    public int subProducers, subConsumers, subStorages;
+    public long subStored, subCapacity;
+    public float subProduction, subConsumption;
+    public int ruleMode, ruleA, ruleB;
+    public boolean ruleInvert;
+    public int redstone;
+    public int redstoneMode;
+    public int maxRate;
+    public int depth;
+
+    public boolean isRoot() {
+        return partitionPos == null;
+    }
+
+    public float subFill() {
+        return subCapacity <= 0 ? Float.NaN : (float) (subStored * 100.0 / subCapacity);
+    }
+
+    public void write(FriendlyByteBuf buf) {
+        buf.writeLong(id);
+        buf.writeLong(parentId);
+        buf.writeUtf(name, 64);
+        buf.writeByte(priority);
+        buf.writeInt(color);
+        buf.writeBoolean(partitionPos != null);
+        if (partitionPos != null) buf.writeBlockPos(partitionPos);
+        buf.writeByte(state);
+        buf.writeVarInt(producers);
+        buf.writeVarInt(consumers);
+        buf.writeVarInt(storages);
+        buf.writeVarInt(cables);
+        buf.writeVarInt(others);
+        buf.writeVarLong(stored);
+        buf.writeVarLong(capacity);
+        buf.writeFloat(production);
+        buf.writeFloat(consumption);
+        buf.writeFloat(flowIn);
+        buf.writeFloat(flowOut);
+        buf.writeVarInt(subProducers);
+        buf.writeVarInt(subConsumers);
+        buf.writeVarInt(subStorages);
+        buf.writeVarLong(subStored);
+        buf.writeVarLong(subCapacity);
+        buf.writeFloat(subProduction);
+        buf.writeFloat(subConsumption);
+        buf.writeByte(ruleMode);
+        buf.writeVarInt(ruleA);
+        buf.writeVarInt(ruleB);
+        buf.writeBoolean(ruleInvert);
+        buf.writeByte(redstone);
+        buf.writeByte(redstoneMode);
+        buf.writeVarInt(maxRate);
+        buf.writeByte(depth);
+    }
+
+    public static SegmentStat read(FriendlyByteBuf buf) {
+        SegmentStat s = new SegmentStat();
+        s.id = buf.readLong();
+        s.parentId = buf.readLong();
+        s.name = buf.readUtf(64);
+        s.priority = buf.readByte();
+        s.color = buf.readInt();
+        if (buf.readBoolean()) s.partitionPos = buf.readBlockPos();
+        s.state = buf.readByte();
+        s.producers = buf.readVarInt();
+        s.consumers = buf.readVarInt();
+        s.storages = buf.readVarInt();
+        s.cables = buf.readVarInt();
+        s.others = buf.readVarInt();
+        s.stored = buf.readVarLong();
+        s.capacity = buf.readVarLong();
+        s.production = buf.readFloat();
+        s.consumption = buf.readFloat();
+        s.flowIn = buf.readFloat();
+        s.flowOut = buf.readFloat();
+        s.subProducers = buf.readVarInt();
+        s.subConsumers = buf.readVarInt();
+        s.subStorages = buf.readVarInt();
+        s.subStored = buf.readVarLong();
+        s.subCapacity = buf.readVarLong();
+        s.subProduction = buf.readFloat();
+        s.subConsumption = buf.readFloat();
+        s.ruleMode = buf.readByte();
+        s.ruleA = buf.readVarInt();
+        s.ruleB = buf.readVarInt();
+        s.ruleInvert = buf.readBoolean();
+        s.redstone = buf.readByte();
+        s.redstoneMode = buf.readByte();
+        s.maxRate = buf.readVarInt();
+        s.depth = buf.readByte();
+        return s;
+    }
+}

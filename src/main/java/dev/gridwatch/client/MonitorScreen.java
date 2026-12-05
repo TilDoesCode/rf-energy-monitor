@@ -1,0 +1,254 @@
+package dev.gridwatch.client;
+
+import dev.gridwatch.data.DeviceStat;
+import dev.gridwatch.data.GridSnapshot;
+import dev.gridwatch.data.SegmentStat;
+import dev.gridwatch.logic.HistoryRange;
+import dev.gridwatch.logic.Role;
+import dev.gridwatch.logic.Units;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class MonitorScreen extends BaseGridScreen {
+    private static final String[] TABS = {"gridwatch.tab.overview", "gridwatch.tab.map", "gridwatch.tab.subnets", "gridwatch.tab.graphs", "gridwatch.tab.devices"};
+    private static final int OVERVIEW = 0, MAP = 1, SUBNETS = 2, GRAPHS = 3, DEVICES = 4;
+
+    private List<GridViews.MapNode> mapNodes = new ArrayList<>();
+    private boolean rankByProduction;
+    private int graphKind;
+    private int scroll;
+
+    public MonitorScreen(BlockPos pos) {
+        this(Component.translatable("block.gridwatch.grid_monitor"), pos);
+    }
+
+    protected MonitorScreen(Component title, BlockPos pos) {
+        super(title, pos);
+    }
+
+    @Override
+    protected String[] tabs() {
+        return TABS;
+    }
+
+    @Override
+    protected boolean wantsDevices() {
+        return tab == DEVICES;
+    }
+
+    @Override
+    protected void initWidgets() {
+        int bx = left + w - 6;
+        int by = top + h - 22;
+        if (tab == GRAPHS || tab == OVERVIEW || tab == SUBNETS) {
+            bx -= 70;
+            addRenderableWidget(Button.builder(Component.translatable("gridwatch.range." + HistoryRange.byId(range).name().toLowerCase(java.util.Locale.ROOT)),
+                    b -> {
+                        range = (range + 1) % HistoryRange.values().length;
+                        rebuildWidgets();
+                        subscribe();
+                    }).bounds(bx, by, 70, 16).build());
+        }
+        if (tab == GRAPHS) {
+            String[] kinds = {"gridwatch.graph.power", "gridwatch.graph.storage", "gridwatch.graph.flow"};
+            bx -= 92;
+            addRenderableWidget(Button.builder(Component.translatable(kinds[graphKind]), b -> {
+                graphKind = (graphKind + 1) % kinds.length;
+                rebuildWidgets();
+            }).bounds(bx, by, 88, 16).build());
+        }
+        if (tab == SUBNETS) {
+            bx -= 92;
+            addRenderableWidget(Button.builder(Component.translatable(rankByProduction ? "gridwatch.rank.production" : "gridwatch.rank.consumption"), b -> {
+                rankByProduction = !rankByProduction;
+                rebuildWidgets();
+            }).bounds(bx, by, 88, 16).build());
+        }
+        if (focus != 0 && tab != MAP) {
+            bx -= 74;
+            addRenderableWidget(Button.builder(Component.translatable("gridwatch.button.whole_grid"), b -> {
+                focus = 0;
+                rebuildWidgets();
+                subscribe();
+            }).bounds(bx, by, 70, 16).build());
+        }
+    }
+
+    @Override
+    protected void renderContent(GuiCanvas c, int mx, int my, float pt) {
+        GridSnapshot snap = snapshot();
+        float x = left + 8, y = contentTop(), cw = w - 16, ch = h - 24 - 28;
+        if (snap == null || snap.root() == null) {
+            c.textCentered(GridViews.t("gridwatch.screen.loading"), left + w / 2f, top + h / 2f, Theme.MUTED, 1f);
+            return;
+        }
+        SegmentStat seg = snap.focus();
+        footer(c, snap);
+        switch (tab) {
+            case OVERVIEW -> {
+                GridViews.subnetHeader(c, seg, x, y, cw, 1f);
+                GridViews.overview(c, snap, seg, x, y + 26, cw, ch - 26, 1f);
+            }
+            case MAP -> {
+                mapNodes = GridViews.map(c, snap, x, y, cw, ch, 1f, focus, hoverNode(mx, my), time);
+                c.text(GridViews.t("gridwatch.map.hint"), x + 4, y + ch - 10, Theme.MUTED, 0.75f);
+            }
+            case SUBNETS -> {
+                float listW = cw * 0.52f;
+                GridViews.ranking(c, snap, x, y, listW, ch, 1f, rankByProduction, focus);
+                float rx = x + listW + 6, rw = cw - listW - 6;
+                GridViews.subnetHeader(c, seg, rx, y, rw, 0.85f);
+                subnetDetails(c, seg, rx, y + 24, rw);
+                GridViews.powerGraph(c, snap, rx, y + 24 + 50, rw, ch - 74, 0.8f);
+            }
+            case GRAPHS -> {
+                GridViews.subnetHeader(c, seg, x, y, cw, 1f);
+                float gy = y + 26, gh = ch - 26;
+                switch (graphKind) {
+                    case 1 -> GridViews.storageGraph(c, snap, x, gy, cw, gh, 1f);
+                    case 2 -> GridViews.flowGraph(c, snap, x, gy, cw, gh, 1f);
+                    default -> GridViews.powerGraph(c, snap, x, gy, cw, gh, 1f);
+                }
+            }
+            case DEVICES -> devices(c, snap, seg, x, y, cw, ch, mx, my);
+            default -> {
+            }
+        }
+    }
+
+    private void subnetDetails(GuiCanvas c, SegmentStat s, float x, float y, float w) {
+        String[] l = {
+                GridViews.t("gridwatch.stat.production") + ": " + Units.rate(s.subProduction),
+                GridViews.t("gridwatch.stat.consumption") + ": " + Units.rate(s.subConsumption),
+                GridViews.t("gridwatch.stat.devices_short", s.subProducers, s.subConsumers, s.subStorages),
+                GridViews.t("gridwatch.stat.stored") + ": " + (s.subCapacity > 0 ? Units.energy(s.subStored) + " / " + Units.energy(s.subCapacity) : "—"),
+        };
+        for (int i = 0; i < l.length; i++) c.text(c.fit(l[i], w, 0.8f), x, y + i * 10, i < 2 ? (i == 0 ? Theme.PRODUCTION : Theme.CONSUMPTION) : Theme.TEXT, 0.8f);
+    }
+
+    private void footer(GuiCanvas c, GridSnapshot snap) {
+        String text = GridViews.t("gridwatch.footer", snap.totalNodes, snap.segments.size());
+        if (snap.truncated) text += " · " + GridViews.t("gridwatch.warning.truncated");
+        c.text(text, left + 8, top + h - 17, Theme.MUTED, 0.75f);
+        if (!snap.warnings.isEmpty()) {
+            String[] parts = snap.warnings.get(0).split("\\|");
+            String warn = parts.length > 1 ? GridViews.t(parts[0], parts[1]) : GridViews.t(parts[0]);
+            c.text(c.fit("⚠ " + warn, w * 0.45f, 0.75f), left + 8, top + h - 8, Theme.WARN, 0.75f);
+        }
+    }
+
+    private void devices(GuiCanvas c, GridSnapshot snap, SegmentStat seg, float x, float y, float cw, float ch, int mx, int my) {
+        GridViews.subnetHeader(c, seg, x, y, cw, 0.85f);
+        float ly = y + 22;
+        c.rect(x, ly, x + cw, y + ch, Theme.PANEL, Canvas.L_PANEL);
+        float[] colX = {x + 4, x + cw * 0.44f, x + cw * 0.58f, x + cw * 0.72f, x + cw * 0.86f};
+        String[] heads = {"gridwatch.devices.name", "gridwatch.devices.role", "gridwatch.devices.in", "gridwatch.devices.out", "gridwatch.devices.stored"};
+        for (int i = 0; i < heads.length; i++) c.text(GridViews.t(heads[i]), colX[i], ly + 3, Theme.MUTED, 0.75f);
+        float rowH = 11;
+        int rows = (int) ((y + ch - ly - 14) / rowH);
+        scroll = Math.max(0, Math.min(scroll, Math.max(0, snap.devices.size() - rows)));
+        DeviceStat hovered = null;
+        for (int i = 0; i < rows && i + scroll < snap.devices.size(); i++) {
+            DeviceStat d = snap.devices.get(i + scroll);
+            float ry = ly + 14 + i * rowH;
+            if (mx >= x && mx < x + cw && my >= ry - 1 && my < ry + rowH - 1) {
+                c.rect(x + 1, ry - 1, x + cw - 1, ry + rowH - 1, Theme.PANEL_HI, Canvas.L_FILL);
+                hovered = d;
+            }
+            Role role = Role.byId(d.role());
+            c.text(c.fit(blockName(d.blockId()), colX[1] - colX[0] - 4, 0.8f), colX[0], ry, Theme.TEXT, 0.8f);
+            c.text(GridViews.t("gridwatch.role." + role.key()), colX[1], ry, roleColor(role), 0.8f);
+            c.text(Units.compact(d.in()), colX[2], ry, d.in() > 0 ? Theme.CONSUMPTION : Theme.MUTED, 0.8f);
+            c.text(Units.compact(d.out()), colX[3], ry, d.out() > 0 ? Theme.PRODUCTION : Theme.MUTED, 0.8f);
+            c.text(d.capacity() > 0 ? Units.compact(d.stored()) + "/" + Units.compact(d.capacity()) : "—", colX[4], ry, Theme.STORAGE, 0.8f);
+        }
+        if (snap.devices.isEmpty()) c.textCentered(GridViews.t("gridwatch.devices.none"), x + cw / 2, ly + 40, Theme.MUTED, 0.9f);
+        if (hovered != null) {
+            final DeviceStat hd = hovered;
+            pendingTooltip = new String[]{blockName(hd.blockId()), hd.blockId(), hd.pos().toShortString()};
+        } else pendingTooltip = null;
+    }
+
+    private String[] pendingTooltip;
+
+    @Override
+    protected void renderOverlay(GuiCanvas c, int mx, int my) {
+        if (tab == DEVICES && pendingTooltip != null) tooltipBox(c, pendingTooltip, mx + 8, my + 4);
+        if (tab == MAP) {
+            GridSnapshot snap = snapshot();
+            long id = hoverNode(mx, my);
+            if (snap != null && id != Long.MIN_VALUE) {
+                SegmentStat s = snap.segment(id);
+                tooltipBox(c, new String[]{GridViews.name(s),
+                        GridViews.t("gridwatch.stat.production") + ": " + Units.rate(s.subProduction),
+                        GridViews.t("gridwatch.stat.consumption") + ": " + Units.rate(s.subConsumption),
+                        s.isRoot() ? GridViews.stateLabel(s) : GridViews.t("gridwatch.priority.short", s.priority) + " · " + GridViews.stateLabel(s)}, mx + 8, my + 4);
+            }
+        }
+    }
+
+    public static String blockName(String id) {
+        ResourceLocation rl = ResourceLocation.tryParse(id);
+        if (rl == null) return id;
+        return BuiltInRegistries.BLOCK.getOptional(rl).map(b -> b.getName().getString()).orElse(id);
+    }
+
+    public static int roleColor(Role r) {
+        return switch (r) {
+            case PRODUCER -> Theme.PRODUCTION;
+            case CONSUMER -> Theme.CONSUMPTION;
+            case STORAGE -> Theme.STORAGE;
+            case WIRELESS -> Theme.FLOW;
+            default -> Theme.MUTED;
+        };
+    }
+
+    private long hoverNode(double mx, double my) {
+        for (GridViews.MapNode n : mapNodes) {
+            if (Math.hypot(mx - n.x(), my - n.y()) <= n.r() + 2) return n.id();
+        }
+        return Long.MIN_VALUE;
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        if (super.mouseClicked(mx, my, button)) return true;
+        GridSnapshot snap = snapshot();
+        if (snap == null) return false;
+        if (tab == MAP) {
+            long id = hoverNode(mx, my);
+            if (id != Long.MIN_VALUE) {
+                focus = id;
+                tab = OVERVIEW;
+                rebuildWidgets();
+                subscribe();
+                return true;
+            }
+        }
+        if (tab == SUBNETS && mx < left + 8 + (w - 16) * 0.52f && my > contentTop()) {
+            SegmentStat s = GridViews.rankingAt(snap, contentTop(), (float) my, 1f, rankByProduction);
+            if (s != null) {
+                focus = s.id;
+                rebuildWidgets();
+                subscribe();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        if (tab == DEVICES) {
+            scroll -= (int) Math.signum(sy) * 3;
+            return true;
+        }
+        return super.mouseScrolled(mx, my, sx, sy);
+    }
+}
