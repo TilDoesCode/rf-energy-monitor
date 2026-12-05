@@ -60,7 +60,7 @@ public final class MapView {
     }
 
     public static Result draw(Canvas c, GridSnapshot snap, float x, float y, float w, float h, float time, Options o) {
-        c.rect(x, y, x + w, y + h, BOARD, Canvas.L_BG);
+        c.rect(x, y, x + w, y + h, BOARD, Canvas.L_PANEL);
         SegmentStat root = snap.root();
         if (root == null) return new Result(null, Variant.FULL, x, y, 1, x, y, 0, 0);
         float legendH = o.legend ? legendHeight(h) : 0;
@@ -112,7 +112,7 @@ public final class MapView {
         int col = 0x1AFFFFFF;
         float r = Math.max(0.5f, step * 0.05f);
         for (float gx = x + step / 2; gx < x + w; gx += step)
-            for (float gy = y + step / 2; gy < y + h; gy += step) c.rect(gx - r, gy - r, gx + r, gy + r, col, Canvas.L_PANEL);
+            for (float gy = y + step / 2; gy < y + h; gy += step) c.rect(gx - r, gy - r, gx + r, gy + r, col, Canvas.L_FILL);
     }
 
     // ---------------------------------------------------------------- traces
@@ -167,8 +167,8 @@ public final class MapView {
     private static void core(Canvas c, GridSnapshot snap, SegmentStat s, MapLayout.Rect r, Variant v, MapLayout l, boolean hl, boolean sel) {
         float x = r.x(), y = r.y(), w = r.w(), h = r.h();
         for (float px = x + 8; px < x + w - 6; px += 7) {
-            c.rect(px, y - 2.5f, px + 3, y, PAD, Canvas.L_PANEL);
-            c.rect(px, y + h, px + 3, y + h + 2.5f, PAD, Canvas.L_PANEL);
+            c.rect(px, y - 2.5f, px + 3, y, PAD, Canvas.L_FILL);
+            c.rect(px, y + h, px + 3, y + h + 2.5f, PAD, Canvas.L_FILL);
         }
         c.rect(x, y, x + w, y + h, CHIP, Canvas.L_FILL);
         c.frame(x, y, x + w, y + h, sel ? 1.4f : 1f, sel ? Theme.TEXT : hl ? Theme.alpha(Theme.ACCENT, 0xFF) : Theme.alpha(Theme.ACCENT, 0xB0), Canvas.L_LINE);
@@ -312,7 +312,7 @@ public final class MapView {
     // ---------------------------------------------------------------- legend & empty state
 
     private static void legend(Canvas c, float x, float y, float w, float h) {
-        c.rect(x, y, x + w, y + h, Theme.PANEL, Canvas.L_PANEL);
+        c.rect(x, y, x + w, y + h, Theme.PANEL, Canvas.L_FILL);
         float ts = h * 0.052f;
         float cy = y + h / 2, ty = cy - 4 * ts;
         String[] states = {GridViews.t("gridwatch.state.on"), GridViews.t("gridwatch.state.limited"), GridViews.t("gridwatch.state.shed"), GridViews.t("gridwatch.legend.off")};
@@ -336,9 +336,9 @@ public final class MapView {
             lx += iw;
         }
         if (showFlow) {
-            c.line(lx, cy, lx + 11 * u, cy, 1.6f * u, Theme.alpha(Theme.MUTED, 0x90), Canvas.L_FILL);
-            c.disc(lx + 3 * u, cy, 1.3f * u, Theme.TEXT, Canvas.L_LINE);
-            c.disc(lx + 8 * u, cy, 1.3f * u, Theme.TEXT, Canvas.L_LINE);
+            c.line(lx, cy, lx + 11 * u, cy, 1.6f * u, Theme.alpha(Theme.MUTED, 0x90), Canvas.L_LINE);
+            c.disc(lx + 3 * u, cy, 1.3f * u, Theme.TEXT, Canvas.L_MARK);
+            c.disc(lx + 8 * u, cy, 1.3f * u, Theme.TEXT, Canvas.L_MARK);
             c.text(flow, lx + 14 * u, ty, Theme.MUTED, ts);
         }
         if (!showDev) return;
@@ -359,8 +359,8 @@ public final class MapView {
         List<String> lines = Widgets.wrap(c, GridViews.t("gridwatch.map.empty.hint"), bw - 12, ts * 0.85f);
         float bh = 14 * ts + lines.size() * 9 * ts * 0.85f + 8;
         float bx = x + (w - bw) / 2;
-        c.rect(bx, y, bx + bw, y + bh, Theme.PANEL, Canvas.L_PANEL);
-        c.frame(bx, y, bx + bw, y + bh, 0.6f, Theme.BORDER, Canvas.L_PANEL);
+        c.rect(bx, y, bx + bw, y + bh, Theme.PANEL, Canvas.L_FILL);
+        c.frame(bx, y, bx + bw, y + bh, 0.6f, Theme.BORDER, Canvas.L_LINE);
         c.textCentered(GridViews.t("gridwatch.map.empty.title"), x + w / 2, y + 4, Theme.TEXT, ts);
         for (int i = 0; i < lines.size(); i++) c.textCentered(lines.get(i), x + w / 2, y + 6 + 11 * ts + i * 9 * ts * 0.85f, Theme.MUTED, ts * 0.85f);
     }

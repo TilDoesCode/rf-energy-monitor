@@ -178,7 +178,7 @@ public final class BoardModes {
         float ts = Math.min(3.2f, Math.min((w - 2 * p) / (Math.min(maxW, 150) + 14), (h - 2 * p) / (Math.max(2, list.size()) * 13f)));
         ts = Math.max(ts, Math.min(3.2f, (h - 2 * p) / (6 * 13f)));
         float rowH = 13 * ts;
-        int fit = (int) ((h - 2 * p) / rowH);
+        int fit = (int) ((h - 2 * p) / rowH + 0.01f);
         int shown = list.size() > fit ? Math.max(1, fit - 1) : list.size();
         for (int i = 0; i < shown; i++) {
             Alert a = list.get(i);

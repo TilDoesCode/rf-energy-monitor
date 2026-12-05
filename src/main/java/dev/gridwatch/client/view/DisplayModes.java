@@ -135,9 +135,9 @@ public final class DisplayModes {
     }
 
     private static void tile(Canvas c, ModeContext m, DisplayView v, float x, float y, float w, float h) {
-        c.rect(x, y, x + w, y + h, 0xFF0B1016, Canvas.L_BG);
-        c.frame(x, y, x + w, y + h, Math.max(0.5f, Math.min(w, h) * 0.006f), 0xFF1A222B, Canvas.L_PANEL);
-        mode(c, m, v, x, y, w, h);
+        float fw = Math.max(0.5f, Math.min(w, h) * 0.006f);
+        c.frame(x, y, x + w, y + h, fw, 0xFF1A222B, Canvas.L_PANEL);
+        mode(c, m, v, x + fw, y + fw, w - 2 * fw, h - 2 * fw);
     }
 
     private static void carouselDots(Canvas c, float w, float h, int n, int idx, float phase) {

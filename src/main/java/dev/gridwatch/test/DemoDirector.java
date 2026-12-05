@@ -250,7 +250,7 @@ public final class DemoDirector {
             mc.getLanguageManager().setSelected("en_us");
             mc.reloadResourcePacks();
         });
-        wait(100);
+        wait(400);
         screen(() -> new MonitorScreen(DemoBuilder.monitor));
         shot("60_monitor_overview_en");
         act(() -> current().selectTab(1));
