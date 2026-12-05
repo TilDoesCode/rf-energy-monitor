@@ -1,0 +1,281 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "gridwatch:block/partition_end",
+    "partition_flange_side": "gridwatch:block/partition_flange_side",
+    "partition_end": "gridwatch:block/partition_end",
+    "partition_core": "gridwatch:block/partition_core",
+    "partition_frame": "gridwatch:block/partition_frame",
+    "partition_band_off": "gridwatch:block/partition_band_off"
+  },
+  "elements": [
+    {
+      "from": [2, 0, 2],
+      "to": [14, 3, 14],
+      "faces": {
+        "north": {
+          "uv": [2, 0, 14, 3],
+          "texture": "#partition_flange_side"
+        },
+        "south": {
+          "uv": [2, 0, 14, 3],
+          "texture": "#partition_flange_side"
+        },
+        "east": {
+          "uv": [2, 0, 14, 3],
+          "texture": "#partition_flange_side"
+        },
+        "west": {
+          "uv": [2, 0, 14, 3],
+          "texture": "#partition_flange_side"
+        },
+        "up": {
+          "uv": [2, 2, 14, 14],
+          "texture": "#partition_end"
+        },
+        "down": {
+          "uv": [2, 2, 14, 14],
+          "texture": "#partition_end",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [2, 13, 2],
+      "to": [14, 16, 14],
+      "faces": {
+        "north": {
+          "uv": [2, 0, 14, 3],
+          "texture": "#partition_flange_side"
+        },
+        "south": {
+          "uv": [2, 0, 14, 3],
+          "texture": "#partition_flange_side"
+        },
+        "east": {
+          "uv": [2, 0, 14, 3],
+          "texture": "#partition_flange_side"
+        },
+        "west": {
+          "uv": [2, 0, 14, 3],
+          "texture": "#partition_flange_side"
+        },
+        "up": {
+          "uv": [2, 2, 14, 14],
+          "texture": "#partition_end",
+          "cullface": "up"
+        },
+        "down": {
+          "uv": [2, 2, 14, 14],
+          "texture": "#partition_end"
+        }
+      }
+    },
+    {
+      "from": [5, 3, 5],
+      "to": [11, 13, 11],
+      "faces": {
+        "north": {
+          "uv": [5, 3, 11, 13],
+          "texture": "#partition_core"
+        },
+        "south": {
+          "uv": [5, 3, 11, 13],
+          "texture": "#partition_core"
+        },
+        "east": {
+          "uv": [5, 3, 11, 13],
+          "texture": "#partition_core"
+        },
+        "west": {
+          "uv": [5, 3, 11, 13],
+          "texture": "#partition_core"
+        }
+      }
+    },
+    {
+      "from": [4, 4, 4],
+      "to": [12, 5, 12],
+      "faces": {
+        "north": {
+          "uv": [4, 0, 12, 1],
+          "texture": "#partition_frame"
+        },
+        "south": {
+          "uv": [4, 0, 12, 1],
+          "texture": "#partition_frame"
+        },
+        "east": {
+          "uv": [4, 0, 12, 1],
+          "texture": "#partition_frame"
+        },
+        "west": {
+          "uv": [4, 0, 12, 1],
+          "texture": "#partition_frame"
+        },
+        "up": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#partition_frame"
+        },
+        "down": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#partition_frame"
+        }
+      }
+    },
+    {
+      "from": [4, 11, 4],
+      "to": [12, 12, 12],
+      "faces": {
+        "north": {
+          "uv": [4, 0, 12, 1],
+          "texture": "#partition_frame"
+        },
+        "south": {
+          "uv": [4, 0, 12, 1],
+          "texture": "#partition_frame"
+        },
+        "east": {
+          "uv": [4, 0, 12, 1],
+          "texture": "#partition_frame"
+        },
+        "west": {
+          "uv": [4, 0, 12, 1],
+          "texture": "#partition_frame"
+        },
+        "up": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#partition_frame"
+        },
+        "down": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#partition_frame"
+        }
+      }
+    },
+    {
+      "from": [3, 3, 3],
+      "to": [5, 13, 5],
+      "faces": {
+        "north": {
+          "uv": [0, 3, 2, 13],
+          "texture": "#partition_frame"
+        },
+        "south": {
+          "uv": [0, 3, 2, 13],
+          "texture": "#partition_frame"
+        },
+        "east": {
+          "uv": [0, 3, 2, 13],
+          "texture": "#partition_frame"
+        },
+        "west": {
+          "uv": [0, 3, 2, 13],
+          "texture": "#partition_frame"
+        }
+      }
+    },
+    {
+      "from": [11, 3, 3],
+      "to": [13, 13, 5],
+      "faces": {
+        "north": {
+          "uv": [0, 3, 2, 13],
+          "texture": "#partition_frame"
+        },
+        "south": {
+          "uv": [0, 3, 2, 13],
+          "texture": "#partition_frame"
+        },
+        "east": {
+          "uv": [0, 3, 2, 13],
+          "texture": "#partition_frame"
+        },
+        "west": {
+          "uv": [0, 3, 2, 13],
+          "texture": "#partition_frame"
+        }
+      }
+    },
+    {
+      "from": [3, 3, 11],
+      "to": [5, 13, 13],
+      "faces": {
+        "north": {
+          "uv": [0, 3, 2, 13],
+          "texture": "#partition_frame"
+        },
+        "south": {
+          "uv": [0, 3, 2, 13],
+          "texture": "#partition_frame"
+        },
+        "east": {
+          "uv": [0, 3, 2, 13],
+          "texture": "#partition_frame"
+        },
+        "west": {
+          "uv": [0, 3, 2, 13],
+          "texture": "#partition_frame"
+        }
+      }
+    },
+    {
+      "from": [11, 3, 11],
+      "to": [13, 13, 13],
+      "faces": {
+        "north": {
+          "uv": [0, 3, 2, 13],
+          "texture": "#partition_frame"
+        },
+        "south": {
+          "uv": [0, 3, 2, 13],
+          "texture": "#partition_frame"
+        },
+        "east": {
+          "uv": [0, 3, 2, 13],
+          "texture": "#partition_frame"
+        },
+        "west": {
+          "uv": [0, 3, 2, 13],
+          "texture": "#partition_frame"
+        }
+      }
+    },
+    {
+      "from": [4, 7, 4],
+      "to": [12, 9, 12],
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15,
+        "ambient_occlusion": false
+      },
+      "faces": {
+        "north": {
+          "uv": [0, 0, 8, 2],
+          "texture": "#partition_band_off"
+        },
+        "south": {
+          "uv": [0, 0, 8, 2],
+          "texture": "#partition_band_off"
+        },
+        "east": {
+          "uv": [0, 0, 8, 2],
+          "texture": "#partition_band_off"
+        },
+        "west": {
+          "uv": [0, 0, 8, 2],
+          "texture": "#partition_band_off"
+        },
+        "up": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#partition_band_off"
+        },
+        "down": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#partition_band_off"
+        }
+      }
+    }
+  ]
+}
