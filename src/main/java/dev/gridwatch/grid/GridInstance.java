@@ -51,6 +51,7 @@ public final class GridInstance {
     private boolean balanceMode;
     private boolean controllerEnabled;
     private boolean forceRescan;
+    public int samples, scans;
 
     GridInstance(MinecraftServer server, GlobalPos anchor, long now) {
         this.server = server;
@@ -97,8 +98,13 @@ public final class GridInstance {
     void rescan(long now) {
         forceRescan = false;
         lastScan = now;
-        Map<GlobalPos, DeviceNode> previous = topo.nodes;
-        topo = GridScanner.scan(server, anchor, Config.maxScanBlocks(), previous);
+        scans++;
+        GridTopology old = topo;
+        topo = GridScanner.scan(server, anchor, Config.maxScanBlocks(), old.nodes);
+        for (Segment s : topo.segments) {
+            Segment prev = old.byId(s.id());
+            if (prev != null) s.copyMetrics(prev);
+        }
         for (Segment s : topo.segments) {
             if (s.partition == null) continue;
             PartitionBlockEntity pbe = partition(s.partition);
@@ -107,6 +113,7 @@ public final class GridInstance {
     }
 
     private void sample(long now) {
+        samples++;
         for (Segment s : topo.segments) {
             s.producers = s.consumers = s.storages = s.cables = s.others = 0;
             s.stored = s.capacity = 0;
@@ -249,10 +256,16 @@ public final class GridInstance {
         GridSnapshot snap = new GridSnapshot();
         snap.gameTime = GridManager.now();
         snap.hasController = !topo.controllers.isEmpty();
-        snap.controllerEnabled = controllerEnabled;
         snap.shedFrom = shedFrom;
         snap.balanceMode = balanceMode;
         snap.totalNodes = topo.nodes.size();
+        ControllerBlockEntity ctrl = controller();
+        if (ctrl != null) {
+            snap.thresholds = ctrl.thresholds().clone();
+            snap.hysteresis = ctrl.hysteresis();
+            snap.gridName = ctrl.gridName();
+            snap.controllerEnabled = ctrl.isSheddingEnabled();
+        }
         snap.truncated = topo.truncated;
         snap.warnings.addAll(topo.warnings);
         for (Segment s : topo.ordered()) snap.segments.add(stat(s));

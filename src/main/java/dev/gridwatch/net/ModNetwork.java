@@ -49,8 +49,25 @@ public final class ModNetwork {
     private static ServerLevel near(IPayloadContext ctx, BlockPos pos) {
         if (!(ctx.player() instanceof ServerPlayer sp)) return null;
         ServerLevel level = sp.serverLevel();
-        if (!level.isLoaded(pos) || sp.distanceToSqr(pos.getCenter()) > MAX_DIST_SQ) return null;
-        return level;
+        if (level.isLoaded(pos) && sp.distanceToSqr(pos.getCenter()) <= MAX_DIST_SQ) return level;
+        return null;
+    }
+
+    /** Near the block, or holding a Grid Analyzer paired with it (remote, any dimension). */
+    @Nullable
+    private static ServerLevel nearOrLinked(IPayloadContext ctx, BlockPos pos) {
+        ServerLevel near = near(ctx, pos);
+        if (near != null || !(ctx.player() instanceof ServerPlayer sp)) return near;
+        for (var hand : net.minecraft.world.InteractionHand.values()) {
+            var stack = sp.getItemInHand(hand);
+            if (!(stack.getItem() instanceof dev.gridwatch.item.GridAnalyzerItem)) continue;
+            GlobalPos link = stack.get(dev.gridwatch.registry.ModRegistry.LINKED_GRID.get());
+            if (link != null && link.pos().equals(pos)) {
+                ServerLevel level = sp.server.getLevel(link.dimension());
+                if (level != null && level.isLoaded(pos)) return level;
+            }
+        }
+        return null;
     }
 
     /** Resolves monitor, controller or display to the grid it shows. */
@@ -69,10 +86,10 @@ public final class ModNetwork {
     }
 
     private static void onSubscribe(Payloads.Subscribe p, IPayloadContext ctx) {
-        ServerLevel level = near(ctx, p.pos());
-        if (level == null) return;
-        GridInstance grid = resolveGrid(level, p.pos());
+        ServerLevel level = nearOrLinked(ctx, p.pos());
+        GridInstance grid = level == null ? null : resolveGrid(level, p.pos());
         GridSnapshot snap = grid == null ? new GridSnapshot() : grid.snapshot(p.focus(), p.range(), p.devices());
+        if (level == null) snap.warnings.add("gridwatch.warning.not_loaded");
         ctx.reply(new Payloads.Snapshot(p.pos(), snap));
     }
 
@@ -84,7 +101,7 @@ public final class ModNetwork {
     }
 
     private static void onPartitionRule(Payloads.PartitionRule p, IPayloadContext ctx) {
-        ServerLevel level = near(ctx, p.controller());
+        ServerLevel level = nearOrLinked(ctx, p.controller());
         if (level == null || !(level.getBlockEntity(p.controller()) instanceof ControllerBlockEntity)) return;
         GridInstance grid = GridManager.get(level, p.controller());
         GlobalPos part = GlobalPos.of(level.dimension(), p.partition());
@@ -94,7 +111,7 @@ public final class ModNetwork {
     }
 
     private static void onControllerConfig(Payloads.ControllerConfig p, IPayloadContext ctx) {
-        ServerLevel level = near(ctx, p.pos());
+        ServerLevel level = nearOrLinked(ctx, p.pos());
         if (level != null && level.getBlockEntity(p.pos()) instanceof ControllerBlockEntity be) {
             be.configure(p.enabled(), p.thresholds(), p.hysteresis(), p.name());
         }

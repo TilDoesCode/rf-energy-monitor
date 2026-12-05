@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "IPI",
+    "PGP",
+    "IPI"
+  ],
+  "key": {
+    "I": {
+      "tag": "c:ingots/iron"
+    },
+    "P": {
+      "tag": "c:glass_panes"
+    },
+    "G": {
+      "tag": "c:dusts/glowstone"
+    }
+  },
+  "result": {
+    "id": "gridwatch:grid_display",
+    "count": 4
+  }
+}

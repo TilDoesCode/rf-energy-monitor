@@ -27,6 +27,27 @@ public final class Segment {
     public long subStored, subCapacity;
     public double subProduction, subConsumption;
 
+    void copyMetrics(Segment o) {
+        producers = o.producers;
+        consumers = o.consumers;
+        storages = o.storages;
+        cables = o.cables;
+        others = o.others;
+        stored = o.stored;
+        capacity = o.capacity;
+        production = o.production;
+        consumption = o.consumption;
+        flowIn = o.flowIn;
+        flowOut = o.flowOut;
+        subProducers = o.subProducers;
+        subConsumers = o.subConsumers;
+        subStorages = o.subStorages;
+        subStored = o.subStored;
+        subCapacity = o.subCapacity;
+        subProduction = o.subProduction;
+        subConsumption = o.subConsumption;
+    }
+
     Segment(int index) {
         this.index = index;
     }

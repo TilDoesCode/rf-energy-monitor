@@ -14,12 +14,12 @@ public final class Payloads {
     private Payloads() {
     }
 
-    private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> type(String name) {
+    private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> typeOf(String name) {
         return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(GridWatch.MODID, name));
     }
 
     public record Subscribe(BlockPos pos, long focus, int range, boolean devices) implements CustomPacketPayload {
-        public static final Type<Subscribe> TYPE = type("subscribe");
+        public static final Type<Subscribe> TYPE = typeOf("subscribe");
         public static final StreamCodec<FriendlyByteBuf, Subscribe> CODEC = StreamCodec.of(
                 (b, p) -> {
                     b.writeBlockPos(p.pos);
@@ -36,7 +36,7 @@ public final class Payloads {
     }
 
     public record Snapshot(BlockPos pos, GridSnapshot snapshot) implements CustomPacketPayload {
-        public static final Type<Snapshot> TYPE = type("snapshot");
+        public static final Type<Snapshot> TYPE = typeOf("snapshot");
         public static final StreamCodec<FriendlyByteBuf, Snapshot> CODEC = StreamCodec.of(
                 (b, p) -> {
                     b.writeBlockPos(p.pos);
@@ -51,7 +51,7 @@ public final class Payloads {
     }
 
     public record PartitionConfig(BlockPos pos, String name, int priority, int color, boolean on, int direction, int redstoneMode) implements CustomPacketPayload {
-        public static final Type<PartitionConfig> TYPE = type("partition_config");
+        public static final Type<PartitionConfig> TYPE = typeOf("partition_config");
         public static final StreamCodec<FriendlyByteBuf, PartitionConfig> CODEC = StreamCodec.of(
                 (b, p) -> {
                     b.writeBlockPos(p.pos);
@@ -71,7 +71,7 @@ public final class Payloads {
     }
 
     public record PartitionRule(BlockPos controller, BlockPos partition, int mode, int a, int b, boolean invert, int maxRate) implements CustomPacketPayload {
-        public static final Type<PartitionRule> TYPE = type("partition_rule");
+        public static final Type<PartitionRule> TYPE = typeOf("partition_rule");
         public static final StreamCodec<FriendlyByteBuf, PartitionRule> CODEC = StreamCodec.of(
                 (b, p) -> {
                     b.writeBlockPos(p.controller);
@@ -91,7 +91,7 @@ public final class Payloads {
     }
 
     public record ControllerConfig(BlockPos pos, boolean enabled, int[] thresholds, int hysteresis, String name) implements CustomPacketPayload {
-        public static final Type<ControllerConfig> TYPE = type("controller_config");
+        public static final Type<ControllerConfig> TYPE = typeOf("controller_config");
         public static final StreamCodec<FriendlyByteBuf, ControllerConfig> CODEC = StreamCodec.of(
                 (b, p) -> {
                     b.writeBlockPos(p.pos);
@@ -109,7 +109,7 @@ public final class Payloads {
     }
 
     public record DisplayConfig(BlockPos pos, int view, long focus, int range) implements CustomPacketPayload {
-        public static final Type<DisplayConfig> TYPE = type("display_config");
+        public static final Type<DisplayConfig> TYPE = typeOf("display_config");
         public static final StreamCodec<FriendlyByteBuf, DisplayConfig> CODEC = StreamCodec.of(
                 (b, p) -> {
                     b.writeBlockPos(p.pos);
@@ -126,7 +126,7 @@ public final class Payloads {
     }
 
     public record AnalyzerQuery(BlockPos pos) implements CustomPacketPayload {
-        public static final Type<AnalyzerQuery> TYPE = type("analyzer_query");
+        public static final Type<AnalyzerQuery> TYPE = typeOf("analyzer_query");
         public static final StreamCodec<ByteBuf, AnalyzerQuery> CODEC = BlockPos.STREAM_CODEC.map(AnalyzerQuery::new, AnalyzerQuery::pos);
 
         @Override
@@ -138,7 +138,7 @@ public final class Payloads {
     public record AnalyzerInfo(BlockPos pos, boolean energy, String blockId, int role, int stored, int capacity, float in, float out,
                                boolean inGrid, boolean root, String segment, int color, int priority, int state, int channel,
                                int devices, int subnets) implements CustomPacketPayload {
-        public static final Type<AnalyzerInfo> TYPE = type("analyzer_info");
+        public static final Type<AnalyzerInfo> TYPE = typeOf("analyzer_info");
         public static final StreamCodec<RegistryFriendlyByteBuf, AnalyzerInfo> CODEC = StreamCodec.of(
                 (b, p) -> {
                     b.writeBlockPos(p.pos);

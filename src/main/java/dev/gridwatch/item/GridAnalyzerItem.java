@@ -46,6 +46,7 @@ public class GridAnalyzerItem extends Item {
         GlobalPos gp = GlobalPos.of(level.dimension(), pos);
         if (be instanceof MonitorBlockEntity || be instanceof ControllerBlockEntity) {
             stack.set(ModRegistry.LINKED_GRID.get(), gp);
+            stack.set(ModRegistry.LINKED_CONTROLLER.get(), be instanceof ControllerBlockEntity);
             player.displayClientMessage(Component.translatable("gridwatch.analyzer.linked", pos.toShortString()).withStyle(ChatFormatting.AQUA), true);
             return InteractionResult.CONSUME;
         }
@@ -76,7 +77,12 @@ public class GridAnalyzerItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (!player.isSecondaryUseActive()) return InteractionResultHolder.pass(stack);
+        if (!player.isSecondaryUseActive()) {
+            GlobalPos link = stack.get(ModRegistry.LINKED_GRID.get());
+            if (link == null) return InteractionResultHolder.pass(stack);
+            if (level.isClientSide()) dev.gridwatch.client.ClientHooks.openRemote(link, Boolean.TRUE.equals(stack.get(ModRegistry.LINKED_CONTROLLER.get())));
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        }
         if (!level.isClientSide()) {
             int ch = channel(stack) % WirelessLinks.MAX_CHANNEL + 1;
             stack.set(ModRegistry.CHANNEL.get(), ch);
@@ -89,10 +95,13 @@ public class GridAnalyzerItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tooltip, TooltipFlag flag) {
         GlobalPos link = stack.get(ModRegistry.LINKED_GRID.get());
         tooltip.add(Component.translatable("gridwatch.analyzer.tooltip.channel", channel(stack)).withStyle(ChatFormatting.AQUA));
-        if (link != null) tooltip.add(Component.translatable("gridwatch.analyzer.tooltip.link", link.pos().toShortString()).withStyle(ChatFormatting.GRAY));
+        if (link != null) tooltip.add(Component.translatable(Boolean.TRUE.equals(stack.get(ModRegistry.LINKED_CONTROLLER.get()))
+                ? "gridwatch.analyzer.tooltip.link_controller" : "gridwatch.analyzer.tooltip.link", link.pos().toShortString(),
+                link.dimension().location().toString()).withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("gridwatch.analyzer.tooltip.1").withStyle(ChatFormatting.DARK_GRAY));
         tooltip.add(Component.translatable("gridwatch.analyzer.tooltip.2").withStyle(ChatFormatting.DARK_GRAY));
         tooltip.add(Component.translatable("gridwatch.analyzer.tooltip.3").withStyle(ChatFormatting.DARK_GRAY));
         tooltip.add(Component.translatable("gridwatch.analyzer.tooltip.4").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("gridwatch.analyzer.tooltip.5").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

@@ -72,6 +72,8 @@ public final class ModRegistry {
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<GlobalPos>> LINKED_GRID = COMPONENTS.registerComponentType("linked_grid",
             b -> b.persistent(GlobalPos.CODEC).networkSynchronized(GlobalPos.STREAM_CODEC));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> LINKED_CONTROLLER = COMPONENTS.registerComponentType("linked_controller",
+            b -> b.persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> CHANNEL = COMPONENTS.registerComponentType("channel",
             b -> b.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
 

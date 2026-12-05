@@ -1,0 +1,8 @@
+{
+  "values": [
+    "gridwatch:grid_monitor",
+    "gridwatch:network_partition",
+    "gridwatch:grid_controller",
+    "gridwatch:grid_display"
+  ]
+}

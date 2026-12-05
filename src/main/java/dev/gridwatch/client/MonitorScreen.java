@@ -16,8 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MonitorScreen extends BaseGridScreen {
-    private static final String[] TABS = {"gridwatch.tab.overview", "gridwatch.tab.map", "gridwatch.tab.subnets", "gridwatch.tab.graphs", "gridwatch.tab.devices"};
-    private static final int OVERVIEW = 0, MAP = 1, SUBNETS = 2, GRAPHS = 3, DEVICES = 4;
+    protected static final String[] TABS = {"gridwatch.tab.overview", "gridwatch.tab.map", "gridwatch.tab.subnets", "gridwatch.tab.graphs", "gridwatch.tab.devices"};
+    protected static final int OVERVIEW = 0, MAP = 1, SUBNETS = 2, GRAPHS = 3, DEVICES = 4;
 
     private List<GridViews.MapNode> mapNodes = new ArrayList<>();
     private boolean rankByProduction;
@@ -70,7 +70,7 @@ public class MonitorScreen extends BaseGridScreen {
                 rebuildWidgets();
             }).bounds(bx, by, 88, 16).build());
         }
-        if (focus != 0 && tab != MAP) {
+        if (focus != 0 && tab <= DEVICES && tab != MAP) {
             bx -= 74;
             addRenderableWidget(Button.builder(Component.translatable("gridwatch.button.whole_grid"), b -> {
                 focus = 0;
@@ -85,7 +85,8 @@ public class MonitorScreen extends BaseGridScreen {
         GridSnapshot snap = snapshot();
         float x = left + 8, y = contentTop(), cw = w - 16, ch = h - 24 - 28;
         if (snap == null || snap.root() == null) {
-            c.textCentered(GridViews.t("gridwatch.screen.loading"), left + w / 2f, top + h / 2f, Theme.MUTED, 1f);
+            boolean notLoaded = snap != null && snap.warnings.contains("gridwatch.warning.not_loaded");
+            c.textCentered(GridViews.t(notLoaded ? "gridwatch.warning.not_loaded" : "gridwatch.screen.loading"), left + w / 2f, top + h / 2f, Theme.MUTED, 1f);
             return;
         }
         SegmentStat seg = snap.focus();

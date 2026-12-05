@@ -17,6 +17,9 @@ public final class GridSnapshot {
     public int shedFrom = 5;
     public boolean balanceMode;
     public int totalNodes;
+    public int[] thresholds = new int[5];
+    public int hysteresis = 10;
+    public String gridName = "";
     public boolean truncated;
     public final List<SegmentStat> segments = new ArrayList<>();
     public long focusId;
@@ -48,6 +51,9 @@ public final class GridSnapshot {
         buf.writeByte(shedFrom);
         buf.writeBoolean(balanceMode);
         buf.writeVarInt(totalNodes);
+        buf.writeVarIntArray(thresholds);
+        buf.writeByte(hysteresis);
+        buf.writeUtf(gridName, 64);
         buf.writeBoolean(truncated);
         buf.writeVarInt(segments.size());
         for (SegmentStat s : segments) s.write(buf);
@@ -71,6 +77,9 @@ public final class GridSnapshot {
         s.shedFrom = buf.readByte();
         s.balanceMode = buf.readBoolean();
         s.totalNodes = buf.readVarInt();
+        s.thresholds = buf.readVarIntArray(8);
+        s.hysteresis = buf.readByte();
+        s.gridName = buf.readUtf(64);
         s.truncated = buf.readBoolean();
         int n = buf.readVarInt();
         for (int i = 0; i < n; i++) s.segments.add(SegmentStat.read(buf));

@@ -18,6 +18,7 @@ public abstract class BaseGridScreen extends Screen {
     protected int range;
     private int ticks;
     protected float time;
+    public boolean remote;
 
     protected BaseGridScreen(Component title, BlockPos pos) {
         super(title);
@@ -55,7 +56,7 @@ public abstract class BaseGridScreen extends Screen {
     public void tick() {
         super.tick();
         if (subscribes() && ++ticks % 20 == 0) subscribe();
-        if (minecraft != null && minecraft.player != null && minecraft.player.distanceToSqr(pos.getCenter()) > 64 * 64) onClose();
+        if (!remote && minecraft != null && minecraft.player != null && minecraft.player.distanceToSqr(pos.getCenter()) > 64 * 64) onClose();
     }
 
     protected GridSnapshot snapshot() {
