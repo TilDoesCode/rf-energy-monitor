@@ -32,6 +32,19 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
             systemProperty 'gridwatch.testblocks', 'true'
         }
+        integrationTest {
+            type = "gameTestServer"
+            gameDirectory = project.file('runs/integration')
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'gridwatch.testblocks', 'true'
+            systemProperty 'gridwatch.integration', 'true'
+        }
+        demoClient {
+            client()
+            gameDirectory = project.file('runs/demo')
+            systemProperty 'gridwatch.testblocks', 'true'
+            systemProperty 'gridwatch.demo', 'true'
+        }
         configureEach {
             systemProperty 'forge.logging.markers', 'REGISTRIES'
             logLevel = org.slf4j.event.Level.INFO

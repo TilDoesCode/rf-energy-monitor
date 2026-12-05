@@ -184,7 +184,39 @@ public class PartitionBlockEntity extends BlockEntity {
 
         @Override
         public int extractEnergy(int amount, boolean simulate) {
-            return 0;
+            if (amount <= 0 || forwarding || level == null || !isPassing()) return 0;
+            Direction source = face.getOpposite();
+            boolean downward = upstreamFace == null ? source.getAxisDirection() == Direction.AxisDirection.NEGATIVE : source == upstreamFace;
+            if (directionMode != MODE_BOTH && upstreamFace != null && (directionMode == MODE_DOWN) != downward) return 0;
+            long now = level.getGameTime();
+            if (downward && maxRate > 0 && isControlled()) {
+                if (budgetTick != now) {
+                    budgetTick = now;
+                    budgetUsed = 0;
+                }
+                long left = maxRate - budgetUsed;
+                if (left <= 0) {
+                    limitHitTick = now;
+                    return 0;
+                }
+                amount = (int) Math.min(amount, left);
+            }
+            IEnergyStorage t = target(source);
+            if (t == null || !t.canExtract()) return 0;
+            forwarding = true;
+            FlowTracker.TickerState prev = FlowTracker.pushTicker(level.dimension(), worldPosition);
+            int r;
+            try {
+                r = t.extractEnergy(amount, simulate);
+            } finally {
+                FlowTracker.popTicker(prev);
+                forwarding = false;
+            }
+            if (!simulate && r > 0) {
+                if (downward && budgetTick == now) budgetUsed += r;
+                passed[source.ordinal()] += r;
+            }
+            return r;
         }
 
         @Override
@@ -199,7 +231,7 @@ public class PartitionBlockEntity extends BlockEntity {
 
         @Override
         public boolean canExtract() {
-            return false;
+            return isPassing();
         }
 
         @Override

@@ -121,7 +121,11 @@ public final class GridScanner {
             BlockEntity be = level.getBlockEntity(pos);
             Direction side = s.from;
             IEnergyStorage cap = lookup(level, pos, state, be, side);
-            if (cap == null && side == null) {
+            if (cap == null && side != null) {
+                cap = lookup(level, pos, state, be, null);
+                if (cap != null) side = null;
+            }
+            if (cap == null && side == null && s.from == null) {
                 for (Direction d : Direction.values()) {
                     cap = lookup(level, pos, state, be, d);
                     if (cap != null) {
@@ -130,14 +134,17 @@ public final class GridScanner {
                     }
                 }
             }
-            if (cap == null && !own) continue;
+            boolean passive = cap == null && !own && RoleHeuristics.isPassiveConduit(BuiltInRegistries.BLOCK.getKey(block).getPath());
+            if (cap == null && !own && !passive) continue;
 
             visited.put(s.pos, seg.index);
             DeviceNode node = new DeviceNode(s.pos, block, side);
             node.segment = seg.index;
             DeviceNode old = previous.get(s.pos);
             if (old != null && old.block == block) node.inherit(old);
-            if (own) {
+            if (passive) {
+                node.role = Role.CABLE;
+            } else if (own) {
                 node.role = Role.GRIDWATCH;
                 if (block instanceof GridControllerBlock) topo.controllers.add(s.pos);
                 else topo.monitors.add(s.pos);
@@ -153,7 +160,7 @@ public final class GridScanner {
             boolean expand = own || s.from == null || node.role.conducts();
             if (expand) {
                 for (Direction d : Direction.values()) {
-                    if (!own && lookup(level, pos, state, be, d) == null) continue;
+                    if (!own && !passive && lookup(level, pos, state, be, d) == null) continue;
                     queue.add(new Seed(GlobalPos.of(s.pos.dimension(), pos.relative(d)), d.getOpposite()));
                 }
             }

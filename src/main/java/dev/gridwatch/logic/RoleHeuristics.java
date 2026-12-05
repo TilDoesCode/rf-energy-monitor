@@ -36,6 +36,14 @@ public final class RoleHeuristics {
         return capacity > 0 ? Role.PRODUCER : Role.UNKNOWN;
     }
 
+    /** Transport blocks that carry energy without exposing a capability themselves (e.g. Pipez energy pipes). */
+    public static boolean isPassiveConduit(String path) {
+        String p = path.toLowerCase(Locale.ROOT);
+        boolean transport = p.contains("pipe") || p.contains("cable") || p.contains("conduit") || p.contains("duct");
+        boolean energy = p.contains("energy") || p.contains("power") || p.contains("universal") || p.contains("flux") || p.contains("electric");
+        return transport && energy;
+    }
+
     private static Role observed(long in, long out) {
         if (in + out < 200) return null;
         if (out > in * 3) return Role.PRODUCER;
