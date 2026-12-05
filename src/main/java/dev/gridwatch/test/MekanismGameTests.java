@@ -56,31 +56,16 @@ public class MekanismGameTests {
         h.setBlock(p, b);
     }
 
-    /** Places a block through BlockItem#place like a player south of it looking north; Mekanism's owner lookup needs a profile cache the GameTest server lacks, so no player entity is passed. */
-    static void placeAsPlayer(GameTestHelper h, BlockPos rel, String id, Direction looking) {
+    /** Places a block through BlockItem#place (item components, setPlacedBy) like a player; no placer entity because Mekanism's owner lookup needs a profile cache the GameTest server lacks, so Mekanism blocks face north. */
+    static void placeAsPlayer(GameTestHelper h, BlockPos rel, String id) {
         Block b = block(id);
         BlockPos abs = h.absolutePos(rel);
-        ItemStack stack = new ItemStack(b.asItem());
         h.setBlock(rel, Blocks.AIR);
-        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(abs), Direction.UP, abs, false);
-        BlockPlaceContext ctx = new BlockPlaceContext(h.getLevel(), null, InteractionHand.MAIN_HAND, stack, hit) {
-            @Override
-            public Direction getHorizontalDirection() {
-                return looking;
-            }
-
-            @Override
-            public Direction getNearestLookingDirection() {
-                return looking;
-            }
-
-            @Override
-            public Direction[] getNearestLookingDirections() {
-                return new Direction[]{looking, Direction.DOWN, looking.getClockWise(), Direction.UP, looking.getCounterClockWise(), looking.getOpposite()};
-            }
-        };
-        if (!(b.asItem() instanceof BlockItem bi)) throw new IllegalStateException("no item for " + id);
-        if (!bi.place(ctx).consumesAction() || !ctx.getClickedPos().equals(abs)) throw new IllegalStateException("could not place " + id);
+        BlockPlaceContext ctx = new BlockPlaceContext(h.getLevel(), null, InteractionHand.MAIN_HAND, new ItemStack(b.asItem()),
+                new BlockHitResult(Vec3.atCenterOf(abs), Direction.UP, abs, false));
+        if (!(b.asItem() instanceof BlockItem bi) || !bi.place(ctx).consumesAction() || !ctx.getClickedPos().equals(abs)) {
+            throw new IllegalStateException("could not place " + id);
+        }
     }
 
     static String faces(GameTestHelper h, BlockPos rel) {
@@ -110,7 +95,7 @@ public class MekanismGameTests {
         String[] ids = {"mekanism:enrichment_chamber", "mekanism:basic_energy_cube", "mekanismgenerators:heat_generator", "mekanismgenerators:solar_generator"};
         for (int i = 0; i < ids.length; i++) {
             set(h, new BlockPos(1 + 2 * i, 1, 2), ids[i]);
-            placeAsPlayer(h, new BlockPos(1 + 2 * i, 1, 6), ids[i], Direction.NORTH);
+            placeAsPlayer(h, new BlockPos(1 + 2 * i, 1, 6), ids[i]);
         }
         h.runAfterDelay(20, () -> {
             StringBuilder sb = new StringBuilder("[GridWatch-IT] mekanism placement probe (FE flags, /J = strict handler):");
@@ -165,10 +150,10 @@ public class MekanismGameTests {
         h.setBlock(gen, TestBlocks.GENERATOR.get());
         ((TestBlocks.TestBE) h.getBlockEntity(gen)).rate = 200;
         for (int x = 2; x <= 4; x++) set(h, new BlockPos(x, 1, 2), "mekanism:basic_universal_cable");
-        placeAsPlayer(h, cubeA, "mekanism:basic_energy_cube", Direction.NORTH);
+        placeAsPlayer(h, cubeA, "mekanism:basic_energy_cube");
 
         BlockPos cubeB = new BlockPos(10, 1, 10), consumer = new BlockPos(10, 1, 6);
-        placeAsPlayer(h, cubeB, "mekanism:basic_energy_cube", Direction.NORTH);
+        placeAsPlayer(h, cubeB, "mekanism:basic_energy_cube");
         for (int z = 7; z <= 9; z++) set(h, new BlockPos(10, 1, z), "mekanism:basic_universal_cable");
         h.setBlock(consumer, TestBlocks.CONSUMER.get());
         BlockPos charger = new BlockPos(11, 1, 10);
@@ -215,10 +200,10 @@ public class MekanismGameTests {
         set(h, heat, "mekanismgenerators:heat_generator");
         set(h, solarA, "mekanismgenerators:solar_generator");
         set(h, solarB, "mekanismgenerators:solar_generator");
-        placeAsPlayer(h, chamberA, "mekanism:enrichment_chamber", Direction.NORTH);
-        placeAsPlayer(h, cube, "mekanism:basic_energy_cube", Direction.NORTH);
+        placeAsPlayer(h, chamberA, "mekanism:enrichment_chamber");
+        placeAsPlayer(h, cube, "mekanism:basic_energy_cube");
         for (int x = 7; x <= 9; x++) set(h, new BlockPos(x, 1, 3), "mekanism:basic_universal_cable");
-        placeAsPlayer(h, chamberB, "mekanism:enrichment_chamber", Direction.NORTH);
+        placeAsPlayer(h, chamberB, "mekanism:enrichment_chamber");
         h.setBlock(new BlockPos(5, 2, 4), ModRegistry.GRID_MONITOR.get());
         insert(h, heat, new ItemStack(Items.COAL_BLOCK, 16));
         insert(h, chamberA, new ItemStack(Items.SAND, 64));
@@ -269,14 +254,14 @@ public class MekanismGameTests {
         }
         BlockPos heat = new BlockPos(1, 1, 8), chamber = new BlockPos(13, 1, 8), late = new BlockPos(11, 1, 8), farm = new BlockPos(6, 1, 3), part = new BlockPos(9, 1, 7);
         set(h, heat, "mekanismgenerators:heat_generator");
-        placeAsPlayer(h, chamber, "mekanism:enrichment_chamber", Direction.NORTH);
+        placeAsPlayer(h, chamber, "mekanism:enrichment_chamber");
         for (int x = 1; x <= 8; x++) set(h, new BlockPos(x, 1, 7), "mekanism:basic_universal_cable");
         h.setBlock(new BlockPos(2, 2, 7), ModRegistry.GRID_CONTROLLER.get());
         ((ControllerBlockEntity) h.getBlockEntity(new BlockPos(2, 2, 7))).configure(false, new int[5], 10, "Mek IT");
-        placeAsPlayer(h, new BlockPos(4, 1, 6), "mekanism:basic_energy_cube", Direction.NORTH);
+        placeAsPlayer(h, new BlockPos(4, 1, 6), "mekanism:basic_energy_cube");
         MixedModGameTests.partition(h, 9, 1, 7, Direction.Axis.X, "Ore processing", 1);
         for (int x = 10; x <= 13; x++) set(h, new BlockPos(x, 1, 7), "powah:energy_cable_basic");
-        placeAsPlayer(h, late, "mekanism:enrichment_chamber", Direction.NORTH);
+        placeAsPlayer(h, late, "mekanism:enrichment_chamber");
         MixedModGameTests.partition(h, 6, 1, 6, Direction.Axis.Z, "Farm", 3);
         for (int z = 4; z <= 5; z++) set(h, new BlockPos(6, 1, z), "cyclic:energy_pipe");
         h.setBlock(farm, TestBlocks.CONSUMER.get());

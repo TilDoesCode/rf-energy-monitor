@@ -90,10 +90,10 @@ public class MixedModGameTests {
         h.setBlock(new BlockPos(1, 1, 7), TestBlocks.GENERATOR.get());
         ((TestBlocks.TestBE) h.getBlockEntity(new BlockPos(1, 1, 7))).rate = 400;
         for (int x = 2; x <= 9; x++) set(h, x, 1, 7, "mekanism:basic_universal_cable");
-        set(h, 4, 1, 8, "mekanism:basic_energy_cube");
+        MekanismGameTests.placeAsPlayer(h, new BlockPos(4, 1, 6), "mekanism:basic_energy_cube");
         set(h, 6, 1, 8, "powah:energy_cell_basic");
         set(h, 3, 2, 7, "powah:solar_panel_starter");
-        set(h, 8, 1, 6, "mekanismgenerators:solar_generator");
+        set(h, 8, 2, 7, "mekanismgenerators:solar_generator");
         h.setBlock(new BlockPos(2, 2, 6), ModRegistry.GRID_CONTROLLER.get());
         set(h, 2, 1, 6, "mekanism:basic_universal_cable");
         ((dev.gridwatch.block.entity.ControllerBlockEntity) h.getBlockEntity(new BlockPos(2, 2, 6))).configure(false, new int[5], 10, "IT grid");
@@ -129,6 +129,9 @@ public class MixedModGameTests {
             h.assertTrue(((TestBlocks.TestBE) h.getBlockEntity(new BlockPos(14, 1, 7))).consumed > 0, "no energy through Mekanism -> partition -> Powah");
             h.assertTrue(ore.flowIn > 0 || ore.subConsumption > 0, "ore subnet flow not measured");
             h.assertTrue(root.subProduction > 100, "production not measured: " + root.subProduction);
+            long[] cube = MekanismGameTests.flow(h, new BlockPos(4, 1, 6)), solar = MekanismGameTests.flow(h, new BlockPos(8, 2, 7));
+            GridWatch.LOG.info("[GridWatch-IT] mixedModNetwork Mekanism counters: energy cube in={} out={} FE, solar generator out={} FE", cube[0], cube[1], solar[1]);
+            h.assertTrue(cube[0] > 0 && solar[1] > 0, "Mekanism-internal flows not counted: cube in=" + cube[0] + " solar out=" + solar[1]);
             GridWatch.LOG.info("[GridWatch-IT] farm consumer received {} FE via Cyclic pipes", ((TestBlocks.TestBE) h.getBlockEntity(new BlockPos(5, 1, 2))).consumed);
             long before = ((TestBlocks.TestBE) h.getBlockEntity(new BlockPos(14, 1, 7))).consumed;
             ((PartitionBlockEntity) h.getBlockEntity(new BlockPos(10, 1, 7))).configure("Ore processing", 1, 0xFF3FA7D6, false, 0, 0);

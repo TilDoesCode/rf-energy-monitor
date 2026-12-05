@@ -38,7 +38,7 @@ public class GridWatch {
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         ModRegistry.register(modBus);
         if (Boolean.getBoolean("gridwatch.demo") && net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) dev.gridwatch.test.DemoDirector.init();
-        if (ModList.get().isLoaded("mekanism")) dev.gridwatch.compat.mekanism.MekanismBridge.init();
+        if (ModList.get().isLoaded("mekanism")) initMekanism();
         modBus.addListener(ModNetwork::register);
         modBus.addListener(GridWatch::registerCapabilities);
         modBus.addListener((ModConfigEvent.Loading e) -> TrackedEnergyStorage.enabled = Config.flowTracking());
@@ -64,6 +64,14 @@ public class GridWatch {
                 WirelessLinks.get(l.getServer()).remove(GlobalPos.of(l.dimension(), e.getPos()));
             }
         });
+    }
+
+    private static void initMekanism() {
+        try {
+            dev.gridwatch.compat.mekanism.MekanismBridge.init();
+        } catch (LinkageError e) {
+            LOG.warn("Mekanism bridge disabled (incompatible Mekanism API): {}", e.toString());
+        }
     }
 
     private static void invalidateAround(LevelAccessor accessor, BlockPos pos) {
