@@ -37,9 +37,9 @@ class MapLayoutTest {
     void cardsNeverOverlapAndTracesConnectEdges() {
         Random r = new Random(7);
         for (MapLayout.Dims v : new MapLayout.Dims[]{MapLayout.FULL, MapLayout.COMPACT, MapLayout.TINY}) {
-            for (int trial = 0; trial < 200; trial++) {
+            for (int trial = 0; trial < 400; trial++) {
                 List<MapLayout.Node> nodes = randomTree(r, 1 + r.nextInt(24), 3);
-                MapLayout l = MapLayout.compute(nodes, v);
+                MapLayout l = MapLayout.compute(nodes, v, trial % 2 == 1);
                 assertEquals(nodes.size(), l.rects.size());
                 List<MapLayout.Rect> rects = new ArrayList<>(l.rects.values());
                 for (int i = 0; i < rects.size(); i++)
@@ -61,7 +61,7 @@ class MapLayoutTest {
         List<MapLayout.Node> nodes = new ArrayList<>();
         nodes.add(new MapLayout.Node(0, Long.MIN_VALUE));
         for (int i = 1; i <= 8; i++) nodes.add(new MapLayout.Node(i, 0));
-        MapLayout l = MapLayout.compute(nodes, MapLayout.FULL);
+        MapLayout l = MapLayout.compute(nodes, MapLayout.FULL, false);
         long right = l.sides.values().stream().filter(s -> s > 0).count();
         assertEquals(4, right);
         MapLayout.Rect core = l.rects.get(0L);
@@ -73,9 +73,19 @@ class MapLayoutTest {
     @Test
     void nestedSubnetsGoFurtherOut() {
         List<MapLayout.Node> nodes = List.of(new MapLayout.Node(0, Long.MIN_VALUE), new MapLayout.Node(1, 0), new MapLayout.Node(2, 1), new MapLayout.Node(3, 2));
-        MapLayout l = MapLayout.compute(nodes, MapLayout.FULL);
+        MapLayout l = MapLayout.compute(nodes, MapLayout.FULL, false);
         assertEquals(3, l.maxDepth);
         assertTrue(l.rects.get(2L).x() > l.rects.get(1L).x() + l.rects.get(1L).w());
         assertTrue(l.rects.get(3L).x() > l.rects.get(2L).x() + l.rects.get(2L).w());
+    }
+
+    @Test
+    void stackedPutsChildrenBelowTheirParent() {
+        List<MapLayout.Node> nodes = List.of(new MapLayout.Node(0, Long.MIN_VALUE), new MapLayout.Node(1, 0), new MapLayout.Node(2, 1), new MapLayout.Node(3, 1));
+        MapLayout l = MapLayout.compute(nodes, MapLayout.FULL, true);
+        MapLayout.Rect p = l.rects.get(1L), a = l.rects.get(2L), b = l.rects.get(3L);
+        assertTrue(a.y() >= p.y() + p.h() && b.y() >= a.y() + a.h());
+        assertTrue(a.x() > p.x() && a.x() < p.x() + p.w());
+        assertTrue(l.width() < MapLayout.compute(nodes, MapLayout.FULL, false).width());
     }
 }

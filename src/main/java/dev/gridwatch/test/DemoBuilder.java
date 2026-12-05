@@ -25,7 +25,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 /** Builds a showcase base with real mod machines for screenshots (dev only, -Dgridwatch.demo=true). */
 public final class DemoBuilder {
     public static BlockPos monitor, controller, partition, analyzerTarget, wallDisplay;
-    public static BlockPos bigMonitor, sizeBig, sizeRuntime, sizeTrend, sizeBalance, sizeStatus, sizeDash, sizeMap;
+    public static BlockPos emptyMonitor, bigMonitor, sizeBig, sizeRuntime, sizeTrend, sizeBalance, sizeStatus, sizeDash, sizeMap;
 
     private DemoBuilder() {
     }
@@ -135,6 +135,11 @@ public final class DemoBuilder {
         wallDisplay = o.offset(14, 2, 7);
         bigGrid(l, o);
         sizeWall(l, o);
+        set(l, o.offset(21, 0, 4), cable);
+        set(l, o.offset(22, 0, 4), cable);
+        hidden(l, o.offset(21, -1, 4), TestBlocks.GENERATOR.get(), 120, 0.2f);
+        emptyMonitor = o.offset(23, 0, 4);
+        l.setBlock(emptyMonitor, ModRegistry.GRID_MONITOR.get().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH), 3);
         l.setDayTime(6000);
         l.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, l.getServer());
         l.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_WEATHER_CYCLE).set(false, l.getServer());
@@ -203,7 +208,7 @@ public final class DemoBuilder {
     /** Displays of every size side by side, facing south at z = -13. */
     private static void sizeWall(ServerLevel l, BlockPos o) {
         int z = -12;
-        for (int x = -1; x <= 19; x++) for (int y = 0; y <= 5; y++) l.setBlock(o.offset(x, y, z - 1), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), 2);
+        for (int x = -1; x <= 19; x++) for (int y = 0; y <= 6; y++) l.setBlock(o.offset(x, y, z - 1), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), 2);
         BlockState d = ModRegistry.GRID_DISPLAY.get().defaultBlockState().setValue(GridDisplayBlock.FACING, Direction.SOUTH);
         sizeBig = wall(l, o, d, 0, 0, 3, 3, z, DisplayView.BIG_VALUE, monitor);
         sizeRuntime = wall(l, o, d, 0, 0, 1, 1, z, DisplayView.RUNTIME, monitor);
@@ -212,5 +217,9 @@ public final class DemoBuilder {
         sizeStatus = wall(l, o, d, 5, 5, 2, 3, z, DisplayView.STATUS_BOARD, monitor);
         sizeDash = wall(l, o, d, 7, 9, 2, 3, z, DisplayView.DASHBOARD, monitor);
         sizeMap = wall(l, o, d, 11, 18, 1, 4, z, DisplayView.MAP, bigMonitor);
+        wall(l, o, d, 5, 5, 0, 0, z, DisplayView.TANK, monitor);
+        wall(l, o, d, 7, 9, 0, 0, z, DisplayView.ALERTS, monitor);
+        wall(l, o, d, 2, 3, 5, 5, z, DisplayView.DEVICES, monitor);
+        wall(l, o, d, 7, 9, 5, 5, z, DisplayView.TOP_CONSUMERS, monitor);
     }
 }

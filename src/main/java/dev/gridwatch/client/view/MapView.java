@@ -24,9 +24,9 @@ public final class MapView {
         }
     }
 
-    public record Options(long hover, long selected, float zoom, float panX, float panY, float minFull, float minCompact, float maxScale, boolean legend) {
+    public record Options(long hover, long selected, float zoom, float panX, float panY, float minFull, float minCompact, float maxScale, boolean legend, boolean dots) {
         public static Options display() {
-            return new Options(Long.MIN_VALUE, Long.MIN_VALUE, 1, 0, 0, 0.8f, 0.6f, 3.2f, true);
+            return new Options(Long.MIN_VALUE, Long.MIN_VALUE, 1, 0, 0, 0.8f, 0.6f, 3.2f, true, false);
         }
     }
 
@@ -56,7 +56,7 @@ public final class MapView {
     }
 
     public static float legendHeight(float h) {
-        return h > 90 ? 12 : 0;
+        return h > 90 ? Math.max(12, h * 0.035f) : 0;
     }
 
     public static Result draw(Canvas c, GridSnapshot snap, float x, float y, float w, float h, float time, Options o) {
@@ -65,16 +65,20 @@ public final class MapView {
         if (root == null) return new Result(null, Variant.FULL, x, y, 1, x, y, 0, 0);
         float legendH = o.legend ? legendHeight(h) : 0;
         float mapH = h - legendH;
-        boardDots(c, x, y, w, mapH);
+        if (o.dots) boardDots(c, x, y, w, mapH);
         List<MapLayout.Node> nodes = nodes(snap);
         Variant variant = Variant.TINY;
         MapLayout layout = null;
-        float fit = 1;
+        float fit = 0;
         for (Variant v : Variant.values()) {
-            layout = MapLayout.compute(nodes, v.dims);
-            fit = fitScale(layout, w, mapH);
-            float need = v == Variant.FULL ? o.minFull : v == Variant.COMPACT ? o.minCompact : 0;
+            MapLayout cols = MapLayout.compute(nodes, v.dims, false);
+            MapLayout stack = cols.maxDepth > 1 ? MapLayout.compute(nodes, v.dims, true) : cols;
+            float fc = Math.min(o.maxScale, fitScale(cols, w, mapH)), fs = Math.min(o.maxScale, fitScale(stack, w, mapH));
+            boolean useCols = fc >= fs * 0.9f;
+            layout = useCols ? cols : stack;
+            fit = useCols ? fc : fs;
             variant = v;
+            float need = v == Variant.FULL ? o.minFull : v == Variant.COMPACT ? o.minCompact : 0;
             if (fit >= need) break;
         }
         float k = Math.min(fit, o.maxScale) * o.zoom;
@@ -119,8 +123,8 @@ public final class MapView {
         boolean hl = s.id == o.hover || s.id == o.selected || tr.parent() == o.selected && o.selected != Long.MIN_VALUE;
         float flow = Math.max(s.flowIn, s.flowOut);
         float width = 1.1f + 2.4f * (float) Math.sqrt(flow / maxFlow) + (hl ? 0.6f : 0);
-        float padW = 2.2f;
-        c.rect(p[0] - (tr.side() > 0 ? 0.5f : padW - 0.5f), p[1] - 1.6f, p[0] + (tr.side() > 0 ? padW - 0.5f : 0.5f), p[1] + 1.6f, PAD, Canvas.L_MARK);
+        if (tr.fromBottom()) c.rect(p[0] - 1.6f, p[1] - 0.5f, p[0] + 1.6f, p[1] + 1.7f, PAD, Canvas.L_MARK);
+        else c.rect(p[0] - (tr.side() > 0 ? 0.5f : 1.7f), p[1] - 1.6f, p[0] + (tr.side() > 0 ? 1.7f : 0.5f), p[1] + 1.6f, PAD, Canvas.L_MARK);
         if (off) {
             for (int i = 0; i + 3 < p.length; i += 2) Widgets.dashed(c, p[i], p[i + 1], p[i + 2], p[i + 3], 1f, 2.5f, Theme.alpha(Theme.OFF, hl ? 0xF0 : 0x90), Canvas.L_FILL);
             return;
@@ -236,12 +240,12 @@ public final class MapView {
             case FULL -> {
                 c.rect(x, y, x + 3, y + h, stripe, Canvas.L_MARK);
                 String badge = "P" + s.priority;
-                float bw = c.textWidth(badge, 0.6f) + 5;
-                c.rect(x + w - bw - 3, y + 3.5f, x + w - 3, y + 11, Theme.PANEL, Canvas.L_MARK);
-                c.text(badge, x + w - bw - 0.5f, y + 5, Theme.MUTED, 0.6f);
+                float bw = c.textWidth(badge, 0.667f) + 5;
+                c.rect(x + w - bw - 3, y + 3, x + w - 3, y + 11.5f, Theme.PANEL, Canvas.L_MARK);
+                c.text(badge, x + w - bw - 0.5f, y + 4.5f, Theme.MUTED, 0.667f);
                 Widgets.Fitted n = Widgets.fitName(c, GridViews.name(s), w - 12 - bw - 3, 0.8f, 0.58f);
                 c.text(n.text(), x + 7, y + 4 + (0.8f - n.scale()) * 4, nameCol, n.scale());
-                Widgets.pill(c, GridViews.stateLabel(s), x + 7, y + 17, 0.55f, GridViews.stateColor(s));
+                Widgets.pill(c, GridViews.stateLabel(s), x + 7, y + 16.5f, 0.667f, GridViews.stateColor(s));
                 float vs = Math.min(0.95f, (w * 0.5f) / Math.max(1, c.textWidth(netText + " FE/t", 1)));
                 float unitW = c.textWidth(" FE/t", vs * 0.6f);
                 c.textRight(" FE/t", x + w - 5, y + 15 + 8 * vs - 8 * vs * 0.6f, Theme.MUTED, vs * 0.6f);
@@ -270,7 +274,7 @@ public final class MapView {
                 float vs = Math.min(0.8f, (w * 0.62f) / Math.max(1, c.textWidth(netText + " FE/t", 1)));
                 c.text(netText, x + 6, y + 14, netCol, vs);
                 c.text(" FE/t", x + 6 + c.textWidth(netText, vs), y + 14 + 8 * vs * 0.4f, Theme.MUTED, vs * 0.6f);
-                c.textRight("P" + s.priority, x + w - 3, y + 15.5f, Theme.MUTED, 0.5f);
+                c.textRight("P" + s.priority, x + w - 3, y + 15, Theme.MUTED, 0.667f);
             }
             case TINY -> {
                 Widgets.lamp(c, x + 6, y + h / 2, 3f, off ? GridViews.stateColor(s) : s.color, false);
@@ -309,7 +313,7 @@ public final class MapView {
 
     private static void legend(Canvas c, float x, float y, float w, float h) {
         c.rect(x, y, x + w, y + h, Theme.PANEL, Canvas.L_PANEL);
-        float ts = Math.min(0.62f, h / 15f);
+        float ts = h * 0.052f;
         float cy = y + h / 2, ty = cy - 4 * ts;
         String[] states = {GridViews.t("gridwatch.state.on"), GridViews.t("gridwatch.state.limited"), GridViews.t("gridwatch.state.shed"), GridViews.t("gridwatch.legend.off")};
         int[] cols = {Theme.PRODUCTION, Theme.ACCENT, Theme.WARN, Theme.OFF};
@@ -317,33 +321,34 @@ public final class MapView {
         String[] dev = {GridViews.t("gridwatch.stat.producers"), GridViews.t("gridwatch.stat.consumers"), GridViews.t("gridwatch.role.storage")};
         int[] devCols = {Theme.PRODUCTION, Theme.CONSUMPTION, Theme.STORAGE};
         float statesW = 0, devW = 0;
-        for (String st : states) statesW += c.textWidth(st, ts) + 14;
-        for (String d : dev) devW += c.textWidth(d, ts) + 8 * ts + 9;
-        float flowW = c.textWidth(flow, ts) + 18;
-        boolean showFlow = statesW + flowW + 8 < w;
-        boolean showDev = statesW + flowW + devW + 16 < w;
-        float lx = x + 6;
+        float u = ts / 0.62f;
+        for (String st : states) statesW += c.textWidth(st, ts) + 14 * u;
+        for (String d : dev) devW += c.textWidth(d, ts) + 8 * ts + 9 * u;
+        float flowW = c.textWidth(flow, ts) + 18 * u;
+        boolean showFlow = statesW + flowW + 8 * u < w;
+        boolean showDev = statesW + flowW + devW + 16 * u < w;
+        float lx = x + 6 * u;
         for (int i = 0; i < states.length; i++) {
-            float iw = c.textWidth(states[i], ts) + 14;
-            if (lx + iw > x + w - 2) break;
-            Widgets.lamp(c, lx + 2, cy, 2f, cols[i], false);
-            c.text(states[i], lx + 6, ty, Theme.MUTED, ts);
+            float iw = c.textWidth(states[i], ts) + 14 * u;
+            if (lx + iw > x + w - 2 * u) break;
+            Widgets.lamp(c, lx + 2 * u, cy, 2f * u, cols[i], false);
+            c.text(states[i], lx + 6 * u, ty, Theme.MUTED, ts);
             lx += iw;
         }
         if (showFlow) {
-            c.line(lx, cy, lx + 11, cy, 1.6f, Theme.alpha(Theme.MUTED, 0x90), Canvas.L_FILL);
-            c.disc(lx + 3, cy, 1.3f, Theme.TEXT, Canvas.L_LINE);
-            c.disc(lx + 8, cy, 1.3f, Theme.TEXT, Canvas.L_LINE);
-            c.text(flow, lx + 14, ty, Theme.MUTED, ts);
+            c.line(lx, cy, lx + 11 * u, cy, 1.6f * u, Theme.alpha(Theme.MUTED, 0x90), Canvas.L_FILL);
+            c.disc(lx + 3 * u, cy, 1.3f * u, Theme.TEXT, Canvas.L_LINE);
+            c.disc(lx + 8 * u, cy, 1.3f * u, Theme.TEXT, Canvas.L_LINE);
+            c.text(flow, lx + 14 * u, ty, Theme.MUTED, ts);
         }
         if (!showDev) return;
-        float rx = x + w - 6;
+        float rx = x + w - 6 * u;
         for (int i = 2; i >= 0; i--) {
             rx -= c.textWidth(dev[i], ts);
             c.text(dev[i], rx, ty, Theme.MUTED, ts);
-            rx -= 8 * ts + 2;
+            rx -= 8 * ts + 2 * u;
             glyph(c, i, rx, ty, 8 * ts, devCols[i]);
-            rx -= 7;
+            rx -= 7 * u;
         }
     }
 

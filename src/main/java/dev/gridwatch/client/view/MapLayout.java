@@ -31,15 +31,15 @@ public final class MapLayout {
     }
 
     /** Polyline from the parent's pin to the child's edge; side is -1 (left) or 1 (right). */
-    public record Trace(long child, long parent, float[] pts, int side) {
+    public record Trace(long child, long parent, float[] pts, int side, boolean fromBottom) {
     }
 
-    public record Dims(float coreW, float coreH, float cardW, float cardH, float colGap, float nestGap, float vGap) {
+    public record Dims(float coreW, float coreH, float cardW, float cardH, float colGap, float nestGap, float vGap, float indent) {
     }
 
-    public static final Dims FULL = new Dims(112, 78, 124, 50, 34, 24, 8);
-    public static final Dims COMPACT = new Dims(92, 56, 100, 26, 26, 18, 5);
-    public static final Dims TINY = new Dims(62, 36, 60, 14, 16, 10, 3);
+    public static final Dims FULL = new Dims(112, 78, 124, 50, 34, 24, 8, 14);
+    public static final Dims COMPACT = new Dims(92, 56, 100, 26, 26, 18, 5, 11);
+    public static final Dims TINY = new Dims(62, 36, 60, 14, 16, 10, 3, 8);
 
     public final Map<Long, Rect> rects = new LinkedHashMap<>();
     public final Map<Long, Integer> sides = new HashMap<>();
@@ -49,9 +49,11 @@ public final class MapLayout {
     private final Map<Long, List<Long>> children = new HashMap<>();
     private final Map<Long, Float> span = new HashMap<>();
     private final Dims d;
+    public final boolean stacked;
 
-    private MapLayout(Dims d) {
+    private MapLayout(Dims d, boolean stacked) {
         this.d = d;
+        this.stacked = stacked;
     }
 
     public float width() {
@@ -62,9 +64,9 @@ public final class MapLayout {
         return maxY - minY;
     }
 
-    /** Nodes in depth-first order, the first one being the root. */
-    public static MapLayout compute(List<Node> nodes, Dims d) {
-        MapLayout m = new MapLayout(d);
+    /** Nodes in depth-first order, the first one being the root; stacked puts nested subnets below their parent instead of in outer columns. */
+    public static MapLayout compute(List<Node> nodes, Dims d, boolean stacked) {
+        MapLayout m = new MapLayout(d, stacked);
         if (nodes.isEmpty()) return m;
         long root = nodes.get(0).id();
         for (Node n : nodes.subList(1, nodes.size())) m.children.computeIfAbsent(n.parent(), k -> new ArrayList<>()).add(n.id());
@@ -105,6 +107,12 @@ public final class MapLayout {
 
     private float measure(long id) {
         List<Long> ch = children.getOrDefault(id, List.of());
+        if (stacked) {
+            float s = d.cardH;
+            for (Long c : ch) s += d.vGap + measure(c);
+            span.put(id, s);
+            return s;
+        }
         float sum = -d.vGap;
         for (Long c : ch) sum += measure(c) + d.vGap;
         float s = Math.max(d.cardH, ch.isEmpty() ? 0 : sum);
@@ -112,7 +120,34 @@ public final class MapLayout {
         return s;
     }
 
+    private void placeStacked(long id, int depth, int side, float y0) {
+        maxDepth = Math.max(maxDepth, depth);
+        float inner = d.coreW / 2 + d.colGap + (depth - 1) * d.indent;
+        float x = side > 0 ? inner : -inner - d.cardW;
+        Rect r = new Rect(x, y0, d.cardW, d.cardH);
+        rects.put(id, r);
+        sides.put(id, side);
+        minX = Math.min(minX, r.x);
+        maxX = Math.max(maxX, r.x + r.w);
+        minY = Math.min(minY, y0);
+        maxY = Math.max(maxY, y0 + span.get(id));
+        float y = y0 + d.cardH + d.vGap;
+        for (Long c : children.getOrDefault(id, List.of())) {
+            placeStacked(c, depth + 1, side, y);
+            Rect cr = rects.get(c);
+            float lx = side > 0 ? r.x + d.indent * 0.5f : r.x + r.w - d.indent * 0.5f;
+            float x1 = side > 0 ? cr.x : cr.x + cr.w;
+            float ch = Math.min(4, Math.abs(x1 - lx) * 0.8f);
+            traces.add(new Trace(c, id, new float[]{lx, r.y + r.h, lx, cr.cy() - ch, lx + side * ch, cr.cy(), x1, cr.cy()}, side, true));
+            y += span.get(c) + d.vGap;
+        }
+    }
+
     private void place(long id, int depth, int side, float y0) {
+        if (stacked) {
+            placeStacked(id, depth, side, y0);
+            return;
+        }
         maxDepth = Math.max(maxDepth, depth);
         float s = span.get(id);
         List<Long> ch = children.getOrDefault(id, List.of());
@@ -171,7 +206,7 @@ public final class MapLayout {
                 float sg = Math.signum(dy);
                 pts = new float[]{x0, py[i], lx - side * c, py[i], lx, py[i] + sg * c, lx, cy[i] - sg * c, lx + side * c, cy[i], x1, cy[i]};
             }
-            traces.add(new Trace(kids.get(i), parent, pts, side));
+            traces.add(new Trace(kids.get(i), parent, pts, side, false));
         }
     }
 

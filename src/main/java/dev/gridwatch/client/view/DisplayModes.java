@@ -47,7 +47,7 @@ public final class DisplayModes {
 
     private static float header(Canvas c, ModeContext m, DisplayView v, float w, float h) {
         GridSnapshot snap = m.snap();
-        float ts = Math.min(baseScale(w, h), h * 0.075f / 9f * 1.6f);
+        float ts = Math.min(baseScale(w, h), Math.min(2.2f, Math.max(0.6f, h * 0.055f / 9f)));
         String name = v.usesFocus() ? GridViews.name(m.focus()) : snap.gridName.isEmpty() ? GridViews.t("gridwatch.segment.root") : snap.gridName;
         String title = name + " · " + GridViews.t(v.key());
         String status = "";

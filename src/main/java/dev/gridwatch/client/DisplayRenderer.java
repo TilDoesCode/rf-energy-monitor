@@ -26,9 +26,9 @@ public class DisplayRenderer implements BlockEntityRenderer<DisplayBlockEntity> 
         Direction facing = be.facing();
         Direction right = GridDisplayBlock.right(facing);
         float bezel = BEZEL;
-        float depth = 0.5f - 13 / 16f - 0.004f;
-        float ox = 0.5f + right.getStepX() * (-0.5f + bezel) + facing.getStepX() * -depth;
-        float oz = 0.5f + right.getStepZ() * (-0.5f + bezel) + facing.getStepZ() * -depth;
+        float depth = 0.5f - 13 / 16f + 0.004f;
+        float ox = 0.5f + right.getStepX() * (-0.5f + bezel) + facing.getStepX() * depth;
+        float oz = 0.5f + right.getStepZ() * (-0.5f + bezel) + facing.getStepZ() * depth;
         float oy = 1 - bezel;
         float s = 1 / UNITS_PER_BLOCK;
         pose.pushPose();

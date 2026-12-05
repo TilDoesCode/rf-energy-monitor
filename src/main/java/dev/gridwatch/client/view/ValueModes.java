@@ -35,7 +35,7 @@ public final class ValueModes {
         float p = pad(w, h);
         c.rect(x, y + h - Math.max(1, h * 0.025f), x + w, y + h, Theme.alpha(col, 0xB0), Canvas.L_FILL);
         float arrow = Math.min(h * 0.12f, w * 0.12f);
-        float ls = Math.min(h * 0.095f / 8f, Widgets.fitScale(c, label, w - 2 * p - arrow * 1.6f, h, 4));
+        float ls = Math.min(h * 0.11f / 8f, Widgets.fitScale(c, label, w - 2 * p - arrow * 1.6f, h, 4));
         Widgets.Fitted lab = Widgets.fitName(c, label, w - 2 * p - arrow * 1.6f, ls, ls * 0.75f);
         c.text(lab.text(), x + p, y + p, Theme.MUTED, lab.scale());
         if (trend != 0 || arrow > 0) Widgets.trendArrow(c, x + w - p - arrow / 2, y + p + 4 * ls, arrow, trend, trend == 0 ? Theme.alpha(Theme.MUTED, 0x80) : col, Canvas.L_MARK);
@@ -77,7 +77,7 @@ public final class ValueModes {
         String max = "max " + Metrics.number(metric, mm[1]), min = "min " + Metrics.number(metric, mm[0]);
         float labelW = Math.max(c.textWidth(max, ts), c.textWidth(min, ts)) + p * 0.6f;
         float cx = x + p, cy = y + p + 2, cw = w - 2 * p - labelW, chh = h - 2 * p - 9 * ts - 3;
-        float lo = metric == DisplayMetric.FILL ? 0 : Math.min(0, mm[0]), hi = metric == DisplayMetric.FILL ? 100 : Math.max(mm[1], lo + 1);
+        float lo = metric == DisplayMetric.FILL ? 0 : Math.min(0, mm[0]), hi = metric == DisplayMetric.FILL ? 100 : Math.max(Math.max(0, mm[1]), lo + 1);
         if (hi > 0 && lo < 0) {
             float zy = cy + chh * hi / (hi - lo);
             c.rect(cx, zy - 0.3f * ts, cx + cw, zy + 0.3f * ts, Theme.alpha(Theme.MUTED, 0x70), Canvas.L_FILL);
@@ -196,21 +196,22 @@ public final class ValueModes {
         if (w / h >= 1.4f) {
             float bw = w * 0.62f - 2 * p;
             float rowH = (h - 2 * p) / 2;
-            float ls = Math.min(rowH * 0.3f / 8f, bw * 0.1f / 8f);
-            float barH = rowH * 0.32f;
+            float maxVal = Math.max(c.textWidth(Units.rate(prod), 1), c.textWidth(Units.rate(cons), 1));
+            float ls = Math.min(rowH * 0.62f / 17f, bw / (maxVal * 1.02f));
+            float barH = rowH * 0.18f;
             for (int i = 0; i < 2; i++) {
                 float ry = y + p + i * rowH;
                 float v = i == 0 ? prod : cons;
                 int col = i == 0 ? Theme.PRODUCTION : Theme.CONSUMPTION;
-                String val = Units.rate(v);
-                c.text(c.fit(i == 0 ? lp : lc, bw - c.textWidth(val, ls) - 4 * ls, ls), x + p, ry + rowH * 0.08f, Theme.MUTED, ls);
-                c.textRight(val, x + p + bw, ry + rowH * 0.08f, col, ls);
-                Widgets.bar(c, x + p, ry + rowH * 0.08f + 10 * ls, bw, barH, v / max, col);
+                Widgets.Fitted lab = Widgets.fitName(c, i == 0 ? lp : lc, bw, ls * 0.8f, ls * 0.5f);
+                c.text(lab.text(), x + p, ry, Theme.MUTED, lab.scale());
+                c.text(Units.rate(v), x + p, ry + 8.5f * ls * 0.8f, col, ls);
+                Widgets.bar(c, x + p, ry + 8.5f * ls * 0.8f + 9 * ls, bw, barH, v / max, col);
             }
             float nx = x + w * 0.62f, nw = w - (nx - x) - p;
             c.rect(nx - p * 0.5f, y + p, nx - p * 0.5f + Math.max(0.6f, p * 0.08f), y + h - p, Theme.BORDER, Canvas.L_FILL);
             float ns = Math.min(h * 0.09f / 8f, Widgets.fitScale(c, ln, nw, h, 4));
-            Widgets.Fitted lab = Widgets.fitName(c, ln, nw, ns, ns * 0.7f);
+            Widgets.Fitted lab = Widgets.fitName(c, ln, nw, ns, ns * 0.5f);
             c.textCentered(lab.text(), nx + nw / 2, y + p + h * 0.06f, Theme.MUTED, lab.scale());
             float vs = Widgets.fitScale(c, netText, nw, h * 0.36f, 30);
             c.textCentered(netText, nx + nw / 2, y + h / 2 - 4 * vs + h * 0.04f, netCol, vs);
@@ -280,7 +281,7 @@ public final class ValueModes {
         }
         float p = pad(w, h);
         String title = GridViews.t("gridwatch.view.runtime") + m.focusSuffix();
-        float ls = Math.min(h * 0.09f / 8f, Widgets.fitScale(c, title, w - 2 * p, h, 4));
+        float ls = Math.min(h * 0.105f / 8f, Widgets.fitScale(c, title, w - 2 * p, h, 4));
         Widgets.Fitted t = Widgets.fitName(c, title, w - 2 * p - 8 * ls * 1.4f, ls, ls * 0.7f);
         hourglass(c, x + p, y + p, 8 * ls, Theme.MUTED);
         c.text(t.text(), x + p + 8 * ls * 1.4f, y + p, Theme.MUTED, t.scale());

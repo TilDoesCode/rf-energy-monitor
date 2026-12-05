@@ -21,21 +21,6 @@ public final class BoardModes {
     private BoardModes() {
     }
 
-    /** Picks the column count that gives the largest text for n rows of the given width need. */
-    private static float[] grid(int n, float w, float h, float needW, float maxScale) {
-        float best = 0, bestCols = 1;
-        for (int cols = 1; cols <= 4; cols++) {
-            int rows = (int) Math.ceil(n / (float) cols);
-            float rowH = h / Math.max(1, rows), colW = w / cols;
-            float s = Math.min(maxScale, Math.min(rowH * 0.62f / 8f, colW / needW));
-            if (s > best * 1.08f) {
-                best = s;
-                bestCols = cols;
-            }
-        }
-        return new float[]{bestCols, best};
-    }
-
     // ---------------------------------------------------------------- status board
 
     public static void statusBoard(Canvas c, ModeContext m, float x, float y, float w, float h) {
@@ -55,12 +40,29 @@ public final class BoardModes {
             maxName = Math.max(maxName, c.textWidth(GridViews.name(s), 1));
             maxVal = Math.max(maxVal, c.textWidth(netText(s), 1));
         }
-        float need = 14 + Math.min(maxName, 80) + 6 + maxVal;
-        float[] g = grid(list.size(), w - 2 * p, h - 2 * p, need, 4f);
-        int cols = (int) g[0];
-        float ts = g[1];
+        float nameW = Math.min(maxName, 80);
+        float W = w - 2 * p, H = h - 2 * p;
+        int cols = 1;
+        float ts = 0;
+        boolean twoLine = false;
+        for (int cc = 1; cc <= 4; cc++) {
+            int rows = (int) Math.ceil(list.size() / (float) cc);
+            float rowH = H / rows, colW = W / cc;
+            float s1 = Math.min(4f, Math.min(rowH * 0.62f / 8f, colW / (14 + nameW + 6 + maxVal)));
+            float s2 = Math.min(4f, Math.min(rowH * 0.36f / 8f, colW / (14 + Math.max(nameW, maxVal))));
+            if (s1 > ts * 1.08f) {
+                ts = s1;
+                cols = cc;
+                twoLine = false;
+            }
+            if (s2 > ts * 1.15f) {
+                ts = s2;
+                cols = cc;
+                twoLine = true;
+            }
+        }
         int rows = (int) Math.ceil(list.size() / (float) cols);
-        float colW = (w - 2 * p) / cols, rowH = Math.min((h - 2 * p) / rows, 16 * ts);
+        float colW = W / cols, rowH = Math.min(H / rows, (twoLine ? 40 : 24) * ts);
         float gap = p * 0.6f;
         for (int i = 0; i < list.size(); i++) {
             SegmentStat s = list.get(i);
@@ -71,18 +73,24 @@ public final class BoardModes {
             boolean off = GridViews.isOff(s);
             float cy = ry + rowH / 2;
             float indent = Math.min(2, s.depth - 1) * 3 * ts;
-            float lr = Math.min(rowH * 0.22f, 3 * ts);
-            int sc = GridViews.stateColor(s);
-            Widgets.lamp(c, rx + indent + 3 * ts + lr * 0.3f, cy, lr, sc, !off);
-            if (off) c.disc(rx + indent + 3 * ts + lr * 0.3f, cy, lr * 0.5f, Theme.PANEL, Canvas.L_TEXT);
+            float lr = Math.min(rowH * 0.2f, 3 * ts);
+            float lx = rx + indent + 3 * ts + lr * 0.3f;
+            Widgets.lamp(c, lx, cy, lr, GridViews.stateColor(s), !off);
+            if (off) c.disc(lx, cy, lr * 0.5f, Theme.PANEL, Canvas.L_TEXT);
             c.rect(rx, ry + rowH * 0.15f, rx + Math.max(0.6f, ts * 0.8f), ry + rowH * 0.85f, s.color, Canvas.L_FILL);
             String v = netText(s);
-            float vw = c.textWidth(v, ts);
             float nx = rx + indent + 8 * ts + lr;
-            float ty = cy - 4 * ts;
-            c.textRight(v, rx + rw - 2 * ts, ty, off ? Theme.MUTED : netColor(s), ts);
-            Widgets.Fitted n = Widgets.fitName(c, GridViews.name(s), rx + rw - 2 * ts - vw - 4 * ts - nx, ts, ts * 0.75f);
-            c.text(n.text(), nx, cy - 4 * n.scale(), off ? Theme.MUTED : Theme.TEXT, n.scale());
+            int nameCol = off ? Theme.MUTED : Theme.TEXT, valCol = off ? Theme.MUTED : netColor(s);
+            if (twoLine) {
+                Widgets.Fitted n = Widgets.fitName(c, GridViews.name(s), rx + rw - 2 * ts - nx, ts, ts * 0.7f);
+                c.text(n.text(), nx, cy - 9.5f * ts + (ts - n.scale()) * 8, nameCol, n.scale());
+                c.text(v + " FE/t", nx, cy + 1.5f * ts, valCol, ts * 0.9f);
+            } else {
+                float vw = c.textWidth(v, ts);
+                c.textRight(v, rx + rw - 2 * ts, cy - 4 * ts, valCol, ts);
+                Widgets.Fitted n = Widgets.fitName(c, GridViews.name(s), rx + rw - 2 * ts - vw - 4 * ts - nx, ts, ts * 0.75f);
+                c.text(n.text(), nx, cy - 4 * n.scale(), nameCol, n.scale());
+            }
         }
     }
 

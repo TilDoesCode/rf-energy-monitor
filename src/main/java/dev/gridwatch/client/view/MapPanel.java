@@ -41,6 +41,12 @@ public final class MapPanel {
         listener.select(id);
     }
 
+    /** Screen centre of a card, for scripted demos. */
+    public float[] cardCenter(long id) {
+        MapLayout.Rect r = result == null ? null : result.screenRect(id);
+        return r == null ? null : new float[]{r.cx(), r.cy()};
+    }
+
     public long selected() {
         return selected;
     }
@@ -67,7 +73,7 @@ public final class MapPanel {
         long hover = inside(mx, my) && !overPanel(mx, my) && result != null ? result.hit(mx, my) : Long.MIN_VALUE;
         c.graphics().flush();
         c.graphics().enableScissor((int) x, (int) y, (int) Math.ceil(x + w), (int) Math.ceil(y + h));
-        result = MapView.draw(c, snap, x, y, w, h, time, new MapView.Options(hover, selected, zoom, panX, panY, 0.72f, 0.56f, 1.35f, true));
+        result = MapView.draw(c, snap, x, y, w, h, time, new MapView.Options(hover, selected, zoom, panX, panY, 0.72f, 0.56f, 1.35f, true, true));
         c.graphics().flush();
         c.graphics().disableScissor();
         focusBtn = closeBtn = closeAlt = null;
@@ -101,8 +107,8 @@ public final class MapPanel {
     private void detail(GuiCanvas c, GridSnapshot snap, SegmentStat s, int mx, int my) {
         float[] r = panelRect();
         float px = r[0], py = r[1], pw = r[2], ph = r[3];
-        c.rect(px, py, px + pw, py + ph, 0xF2111820, Canvas.L_PANEL + 2);
-        c.frame(px, py, px + pw, py + ph, 1, Theme.BORDER, Canvas.L_PANEL + 2);
+        c.rect(px, py, px + pw, py + ph, 0xFF111820, Canvas.L_BG);
+        c.frame(px, py, px + pw, py + ph, 1, Theme.BORDER, Canvas.L_PANEL);
         int col = s.isRoot() ? Theme.ACCENT : s.color;
         c.rect(px, py, px + 3, py + ph, col, Canvas.L_MARK);
         float ix = px + 8, iw = pw - 14, ly = py + 6;
@@ -115,7 +121,7 @@ public final class MapPanel {
         c.line(closeBtn[0] + 2.5f, closeBtn[1] + 2.5f, closeBtn[0] + 7.5f, closeBtn[1] + 7.5f, 1.1f, hc ? Theme.TEXT : Theme.MUTED, Canvas.L_TEXT);
         c.line(closeBtn[0] + 7.5f, closeBtn[1] + 2.5f, closeBtn[0] + 2.5f, closeBtn[1] + 7.5f, 1.1f, hc ? Theme.TEXT : Theme.MUTED, Canvas.L_TEXT);
         ly += 11;
-        float pwid = Widgets.pill(c, GridViews.stateLabel(s), ix, ly, 0.6f, s.isRoot() ? Theme.ACCENT : GridViews.stateColor(s));
+        float pwid = Widgets.pill(c, GridViews.stateLabel(s), ix, ly, 0.667f, s.isRoot() ? Theme.ACCENT : GridViews.stateColor(s));
         if (!s.isRoot()) c.text(GridViews.t("gridwatch.priority.short", s.priority), ix + pwid + 5, ly + 1, Theme.MUTED, 0.6f);
         ly += 12;
         float net = Metrics.net(s);
@@ -163,15 +169,16 @@ public final class MapPanel {
         }
         float sy = ly + 3, sh = bottom - sy - 2;
         if (sh >= 18) {
-            c.rect(ix, sy, ix + iw, sy + sh, Theme.PANEL, Canvas.L_PANEL + 3);
+            c.rect(ix, sy, ix + iw, sy + sh, Theme.PANEL, Canvas.L_PANEL);
             HistoryRange hr = HistoryRange.byId(snap.range);
             String lab = GridViews.t("gridwatch.metric.net") + " · " + GridViews.t("gridwatch.range.ago." + hr.name().toLowerCase(Locale.ROOT));
             c.text(c.fit(lab, iw - 4, 0.5f), ix + 2, sy + 2, Theme.MUTED, 0.5f);
             if (snap.focusId == s.id && snap.production.length > 1) {
                 float[] series = Metrics.series(snap, s, dev.gridwatch.data.DisplayMetric.NET);
                 float[] mm = Metrics.minMax(series);
-                float lo = Math.min(0, mm[0]), hi = Math.max(mm[1], lo + 1);
-                Widgets.sparkline(c, series, ix + 2, sy + 8, iw - 4, sh - 10, net >= 0 ? Theme.PRODUCTION : Theme.CONSUMPTION, lo, hi * 1.05f, 0.9f);
+                float lo = Math.min(0, mm[0]), hi = Math.max(0, mm[1]);
+                float padV = Math.max(1, hi - lo) * 0.08f;
+                Widgets.sparkline(c, series, ix + 2, sy + 9, iw - 4, sh - 12, net >= 0 ? Theme.PRODUCTION : Theme.CONSUMPTION, lo - (lo < 0 ? padV : 0), hi + (hi > 0 ? padV : 0) + (hi == lo ? 1 : 0), 0.9f);
             } else {
                 c.textCentered("…", ix + iw / 2, sy + sh / 2 - 3, Theme.MUTED, 0.7f);
             }

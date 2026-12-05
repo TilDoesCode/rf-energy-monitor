@@ -20,6 +20,7 @@ public abstract class BaseGridScreen extends Screen {
     protected float time;
     public boolean remote;
     public static boolean suppressHover;
+    public static int[] demoMouse;
 
     protected BaseGridScreen(Component title, BlockPos pos) {
         super(title);
@@ -50,8 +51,8 @@ public abstract class BaseGridScreen extends Screen {
 
     @Override
     protected void init() {
-        w = Math.min(440, width - 16);
-        h = Math.min(270, height - 16);
+        w = (int) Math.min(Math.min(Math.max(440, width * 0.72f), 620), width - 16);
+        h = (int) Math.min(Math.min(Math.max(270, height * 0.76f), 370), height - 16);
         left = (width - w) / 2;
         top = (height - h) / 2;
         initWidgets();
@@ -79,6 +80,10 @@ public abstract class BaseGridScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         if (suppressHover) mx = my = -1000;
+        if (demoMouse != null) {
+            mx = demoMouse[0];
+            my = demoMouse[1];
+        }
         time += pt / 20f;
         renderBackground(g, mx, my, pt);
         GuiCanvas c = new GuiCanvas(g);
