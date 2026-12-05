@@ -5,6 +5,9 @@ import dev.gridwatch.block.GridDisplayBlock;
 import dev.gridwatch.block.entity.ControllerBlockEntity;
 import dev.gridwatch.block.entity.DisplayBlockEntity;
 import dev.gridwatch.block.entity.PartitionBlockEntity;
+import dev.gridwatch.data.DisplayMetric;
+import dev.gridwatch.data.DisplaySettings;
+import dev.gridwatch.data.DisplayView;
 import dev.gridwatch.data.GridSnapshot;
 import dev.gridwatch.data.SegmentStat;
 import dev.gridwatch.grid.GridInstance;
@@ -16,6 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -234,6 +238,65 @@ public class GridWatchGameTests {
             DisplayBlockEntity after = (DisplayBlockEntity) h.getBlockEntity(new BlockPos(3, 1, 3));
             h.assertTrue(!after.masterPos().equals(h.absolutePos(new BlockPos(4, 2, 3))), "reform after break");
             h.succeed();
+        });
+    }
+
+    /** Display settings survive growing the multiblock; saves from v0.1 load with sensible defaults. */
+    @GameTest(template = T, timeoutTicks = 40)
+    public static void displaySettingsPersist(GameTestHelper h) {
+        BlockState d = ModRegistry.GRID_DISPLAY.get().defaultBlockState().setValue(GridDisplayBlock.FACING, Direction.NORTH);
+        h.setBlock(new BlockPos(2, 1, 3), d);
+        h.setBlock(new BlockPos(3, 1, 3), d);
+        DisplaySettings cfg = DisplaySettings.DEFAULT.withView(DisplayView.STATUS_BOARD.ordinal()).withMetric(DisplayMetric.FILL.ordinal())
+                .withHeader(DisplaySettings.HEADER_OFF).withInterval(20).withCarousel(DisplaySettings.bit(DisplayView.ALERTS) | DisplaySettings.bit(DisplayView.TANK));
+        h.runAfterDelay(2, () -> {
+            DisplayBlockEntity any = (DisplayBlockEntity) h.getBlockEntity(new BlockPos(2, 1, 3));
+            ((DisplayBlockEntity) h.getLevel().getBlockEntity(any.masterPos())).configure(cfg);
+            h.setBlock(new BlockPos(4, 1, 3), d);
+        });
+        h.runAfterDelay(4, () -> {
+            DisplayBlockEntity any = (DisplayBlockEntity) h.getBlockEntity(new BlockPos(2, 1, 3));
+            DisplayBlockEntity master = (DisplayBlockEntity) h.getLevel().getBlockEntity(any.masterPos());
+            h.assertTrue(master.width() == 3, "width " + master.width());
+            h.assertTrue(master.settings().equals(cfg), "settings lost: " + master.settings());
+            CompoundTag old = new CompoundTag();
+            old.putInt("view", DisplayView.MAP.ordinal());
+            old.putLong("focus", 7);
+            old.putInt("range", 2);
+            DisplaySettings legacy = DisplaySettings.load(old);
+            h.assertTrue(legacy.displayView() == DisplayView.MAP && legacy.focus() == 7 && legacy.range() == 2, "legacy fields");
+            h.assertTrue(legacy.displayMetric() == DisplayMetric.NET && legacy.header() == DisplaySettings.HEADER_AUTO, "legacy defaults");
+            h.assertTrue(legacy.carousel() == DisplaySettings.DEFAULT_CAROUSEL && legacy.interval() == 10, "legacy carousel");
+            CompoundTag tag = new CompoundTag();
+            cfg.save(tag);
+            h.assertTrue(DisplaySettings.load(tag).equals(cfg), "nbt round trip");
+            h.succeed();
+        });
+    }
+
+    /** A display in top-consumer mode receives a short, sorted device list. */
+    @GameTest(template = T, timeoutTicks = 200)
+    public static void displayTopConsumers(GameTestHelper h) {
+        h.setBlock(new BlockPos(1, 1, 1), TestBlocks.GENERATOR.get());
+        te(h, 1, 1, 1).rate = 600;
+        line(h, 2, 12, 1, 1);
+        for (int i = 0; i < 10; i++) {
+            h.setBlock(new BlockPos(2 + i, 1, 2), TestBlocks.CONSUMER.get());
+            te(h, 2 + i, 1, 2).rate = 10 + i * 10;
+        }
+        h.setBlock(new BlockPos(6, 2, 1), ModRegistry.GRID_MONITOR.get());
+        h.setBlock(new BlockPos(6, 1, 6), ModRegistry.GRID_DISPLAY.get().defaultBlockState().setValue(GridDisplayBlock.FACING, Direction.NORTH));
+        h.runAfterDelay(2, () -> {
+            DisplayBlockEntity disp = (DisplayBlockEntity) h.getBlockEntity(new BlockPos(6, 1, 6));
+            disp.setLink(GlobalPos.of(h.getLevel().dimension(), h.absolutePos(new BlockPos(6, 2, 1))));
+            disp.configure(DisplaySettings.DEFAULT.withView(DisplayView.TOP_CONSUMERS.ordinal()));
+        });
+        h.succeedWhen(() -> {
+            DisplayBlockEntity disp = (DisplayBlockEntity) h.getBlockEntity(new BlockPos(6, 1, 6));
+            GridSnapshot s = disp.snapshot();
+            h.assertTrue(s != null && s.devices.size() == 8, "devices " + (s == null ? "null" : s.devices.size()));
+            for (int i = 1; i < s.devices.size(); i++) h.assertTrue(s.devices.get(i - 1).in() >= s.devices.get(i).in(), "not sorted");
+            h.assertTrue(s.devices.get(0).in() > 50, "top consumer rate " + s.devices.get(0).in());
         });
     }
 }

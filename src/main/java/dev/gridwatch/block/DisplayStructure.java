@@ -44,12 +44,20 @@ public final class DisplayStructure {
             }
         }
         Map<BlockPos, CompoundTag> oldConfig = new HashMap<>();
+        Map<BlockPos, Integer> oldWeight = new HashMap<>();
         for (BlockPos p : cells.values()) {
             if (level.getBlockEntity(p) instanceof DisplayBlockEntity be && level.getBlockEntity(be.masterPos()) instanceof DisplayBlockEntity m) {
                 oldConfig.put(p, m.writeConfig());
+                oldWeight.put(p, m.width() * m.height() * 2 + (m.link() != null ? 1 : 0));
             }
         }
         Map<Long, RectFormation.Rect> rects = RectFormation.partition(cells.keySet(), Config.maxDisplaySize());
+        Map<RectFormation.Rect, BlockPos> donor = new HashMap<>();
+        for (Map.Entry<Long, BlockPos> e : cells.entrySet()) {
+            RectFormation.Rect r = rects.get(e.getKey());
+            BlockPos best = donor.get(r);
+            if (best == null || oldWeight.getOrDefault(e.getValue(), 0) > oldWeight.getOrDefault(best, 0)) donor.put(r, e.getValue());
+        }
         for (Map.Entry<Long, BlockPos> e : cells.entrySet()) {
             long k = e.getKey();
             int u = RectFormation.u(k), v = RectFormation.v(k);
@@ -63,7 +71,7 @@ public final class DisplayStructure {
                     .setValue(GridDisplayBlock.LEFT, r.contains(u - 1, v));
             level.setBlock(p, s, Block.UPDATE_CLIENTS);
             if (level.getBlockEntity(p) instanceof DisplayBlockEntity be) {
-                CompoundTag cfg = p.equals(master) ? oldConfig.get(p) : null;
+                CompoundTag cfg = p.equals(master) ? oldConfig.get(donor.get(r)) : null;
                 be.setStructure(master, r.width(), r.height(), u - r.u0(), v - r.v0(), cfg);
             }
         }

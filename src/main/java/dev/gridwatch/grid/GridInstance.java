@@ -296,6 +296,25 @@ public final class GridInstance {
         return snap;
     }
 
+    /** Adds the n biggest consumers of the focused subtree (small payload for wall displays). */
+    public void addTopConsumers(GridSnapshot snap, int n) {
+        Segment focus = topo.byId(snap.focusId);
+        if (focus == null) return;
+        int fi = topo.segments.indexOf(focus);
+        List<DeviceNode> list = new ArrayList<>();
+        for (DeviceNode node : topo.nodes.values()) {
+            if (node.rateIn <= 0 || node.role == Role.CABLE || node.role == Role.GRIDWATCH || node.role == Role.STORAGE) continue;
+            int s = node.segment;
+            while (s >= 0 && s != fi) s = topo.segments.get(s).parent;
+            if (s == fi) list.add(node);
+        }
+        list.sort(Comparator.comparingDouble((DeviceNode d) -> -d.rateIn));
+        for (int i = 0; i < Math.min(n, list.size()); i++) {
+            DeviceNode d = list.get(i);
+            snap.devices.add(new DeviceStat(BuiltInRegistries.BLOCK.getKey(d.block).toString(), d.pos.pos(), (byte) d.role.ordinal(), d.rateIn, d.rateOut, d.stored, d.capacity));
+        }
+    }
+
     private SegmentStat stat(Segment s) {
         SegmentStat st = new SegmentStat();
         st.id = s.id();

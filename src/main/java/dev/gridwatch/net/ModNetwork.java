@@ -121,7 +121,7 @@ public final class ModNetwork {
         ServerLevel level = near(ctx, p.pos());
         if (level != null && level.getBlockEntity(p.pos()) instanceof DisplayBlockEntity be
                 && level.getBlockEntity(be.masterPos()) instanceof DisplayBlockEntity master) {
-            master.configure(p.view(), p.focus(), p.range());
+            master.configure(p.settings());
         }
     }
 

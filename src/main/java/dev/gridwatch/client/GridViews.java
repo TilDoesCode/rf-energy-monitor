@@ -7,15 +7,10 @@ import dev.gridwatch.logic.Units;
 import net.minecraft.client.resources.language.I18n;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /** Drawing of all grid views; used by the screens and the wall displays. */
 public final class GridViews {
-    public record MapNode(long id, float x, float y, float r) {
-    }
-
     private GridViews() {
     }
 
@@ -191,89 +186,6 @@ public final class GridViews {
         return (float) (nice * exp);
     }
 
-    // ---------------------------------------------------------------- map
-
-    public static List<MapNode> map(Canvas c, GridSnapshot snap, float x, float y, float w, float h, float ts, long selected, long hover, float time) {
-        List<MapNode> nodes = new ArrayList<>();
-        c.rect(x, y, x + w, y + h, Theme.PANEL, Canvas.L_PANEL);
-        SegmentStat root = snap.root();
-        if (root == null) return nodes;
-        Map<Long, List<SegmentStat>> children = new HashMap<>();
-        for (SegmentStat s : snap.segments) if (!s.isRoot()) children.computeIfAbsent(s.parentId, k -> new ArrayList<>()).add(s);
-        float cx = x + w / 2, cy = y + h / 2;
-        float scale = Math.min(w, h);
-        float rootR = Math.max(10 * ts, scale * 0.11f);
-        Map<Long, float[]> pos = new HashMap<>();
-        pos.put(root.id, new float[]{cx, cy, rootR});
-        layout(children, root.id, cx, cy, 0, (float) (Math.PI * 2), scale * 0.34f, scale, ts, pos, 1, Math.max(1f, Math.min(1.8f, w / h)));
-        float maxLoad = 1;
-        for (SegmentStat s : snap.segments) maxLoad = Math.max(maxLoad, Math.max(s.flowIn, s.subConsumption));
-        for (SegmentStat s : snap.segments) {
-            if (s.isRoot()) continue;
-            float[] a = pos.get(s.parentId), b = pos.get(s.id);
-            if (a == null || b == null) continue;
-            boolean off = isOff(s);
-            float load = Math.max(s.flowIn, s.flowOut);
-            float width = (1.2f + 3.5f * (float) Math.sqrt(load / maxLoad)) * ts;
-            int col = off ? Theme.alpha(Theme.OFF, 0xB0) : Theme.alpha(s.color, 0xC0);
-            c.line(a[0], a[1], b[0], b[1], width, col, Canvas.L_FILL);
-            if (!off && load > 0) {
-                boolean down = s.flowIn >= s.flowOut;
-                float dist = (float) Math.hypot(b[0] - a[0], b[1] - a[1]);
-                int dots = Math.max(1, (int) (dist / (14 * ts)));
-                for (int i = 0; i < dots; i++) {
-                    float f = ((i + (time * 0.6f) % 1f) / dots) % 1f;
-                    if (!down) f = 1 - f;
-                    float px = a[0] + (b[0] - a[0]) * f, py = a[1] + (b[1] - a[1]) * f;
-                    c.disc(px, py, width * 0.6f + 0.6f * ts, Theme.alpha(0xFFFFFFFF, 0xC0), Canvas.L_LINE);
-                }
-            }
-        }
-        for (SegmentStat s : snap.segments) {
-            float[] p = pos.get(s.id);
-            if (p == null) continue;
-            float r = p[2];
-            boolean isSel = s.id == selected, isHover = s.id == hover;
-            if (isSel || isHover) c.disc(p[0], p[1], r + 3 * ts, Theme.alpha(Theme.TEXT, isSel ? 0xD0 : 0x60), Canvas.L_LINE);
-            c.disc(p[0], p[1], r, Theme.PANEL_HI, Canvas.L_MARK);
-            int col = s.isRoot() ? Theme.ACCENT : s.color;
-            float fill = s.subFill();
-            c.ring(p[0], p[1], r - 1.5f * ts, 3 * ts, Theme.alpha(col, 0x50), Canvas.L_MARK, 0, 1);
-            if (!Float.isNaN(fill)) c.ring(p[0], p[1], r - 1.5f * ts, 3 * ts, Theme.STORAGE, Canvas.L_MARK + 1, 0, Math.max(0.01f, fill / 100f));
-            else c.ring(p[0], p[1], r - 1.5f * ts, 3 * ts, col, Canvas.L_MARK + 1, 0, 1);
-            if (!s.isRoot()) c.disc(p[0] + r * 0.72f, p[1] - r * 0.72f, 2.6f * ts, stateColor(s), Canvas.L_TEXT);
-            float textScale = ts * (s.isRoot() ? 0.85f : 0.7f);
-            String n = c.fit(name(s), Math.max(40 * ts, r * 3.2f), textScale);
-            c.textCentered(n, p[0], p[1] + r + 2 * ts, isOff(s) ? Theme.MUTED : Theme.TEXT, textScale);
-            String inner = s.isRoot() ? "P" + "" : "P" + s.priority;
-            if (s.isRoot()) {
-                c.textCentered(Units.compact(s.subProduction), p[0], p[1] - 7 * ts, Theme.PRODUCTION, ts * 0.75f);
-                c.textCentered(Units.compact(s.subConsumption), p[0], p[1] + 1 * ts, Theme.CONSUMPTION, ts * 0.75f);
-            } else {
-                c.textCentered(inner, p[0], p[1] - 6 * ts, Theme.MUTED, ts * 0.65f);
-                c.textCentered(Units.compact(s.subConsumption), p[0], p[1] + 0.5f * ts, Theme.TEXT, ts * 0.65f);
-            }
-            nodes.add(new MapNode(s.id, p[0], p[1], r));
-        }
-        return nodes;
-    }
-
-    private static void layout(Map<Long, List<SegmentStat>> children, long id, float cx, float cy, float a0, float span, float radius,
-                               float scale, float ts, Map<Long, float[]> pos, int depth, float stretch) {
-        List<SegmentStat> list = children.getOrDefault(id, List.of());
-        if (list.isEmpty()) return;
-        int n = list.size();
-        float nodeR = Math.max(7 * ts, Math.min(scale * 0.075f, scale * 0.5f / (n + 2)) / (depth > 1 ? 1.25f : 1));
-        for (int i = 0; i < n; i++) {
-            float a = depth == 1 ? (float) (-Math.PI / 2 + span * i / n) : a0 + span * (i + 0.5f) / n - span / 2;
-            float px = cx + (float) Math.cos(a) * radius * stretch, py = cy + (float) Math.sin(a) * radius * 0.9f;
-            SegmentStat s = list.get(i);
-            pos.put(s.id, new float[]{px, py, nodeR});
-            float childSpan = depth == 1 ? (float) Math.min(Math.PI * 0.9, Math.PI * 2 / n) : span / n;
-            layout(children, s.id, px, py, a, childSpan, radius * 0.48f, scale, ts, pos, depth + 1, stretch);
-        }
-    }
-
     // ---------------------------------------------------------------- ranking
 
     public static void ranking(Canvas c, GridSnapshot snap, float x, float y, float w, float h, float ts, boolean byProduction, long selected) {
@@ -321,17 +233,5 @@ public final class GridViews {
             c.textRight(flow, x + w, y + 3 * ts, Theme.FLOW, ts * 0.8f);
             if (s.maxRate > 0) c.textRight(t("gridwatch.limit.short", Units.rate(s.maxRate)), x + w, y + 13 * ts, Theme.MUTED, ts * 0.7f);
         }
-    }
-
-    public static void displayFrame(Canvas c, float w, float h, float ts, String title, GridSnapshot snap) {
-        c.rect(0, 0, w, h, 0xFF06090D, Canvas.L_BG);
-        String status = "";
-        if (snap != null && snap.root() != null && snap.hasController) {
-            status = snap.shedFrom < 5 ? t("gridwatch.stat.shedding", snap.shedFrom) : t("gridwatch.display.controlled");
-        }
-        float statusW = status.isEmpty() ? 0 : c.textWidth(status, ts * 0.8f) + 10 * ts;
-        c.text(c.fit(title, w - 12 * ts - statusW, ts), 6 * ts, 5 * ts, Theme.ACCENT, ts);
-        if (!status.isEmpty()) c.textRight(status, w - 6 * ts, 5.5f * ts, snap.shedFrom < 5 ? Theme.WARN : Theme.MUTED, ts * 0.8f);
-        c.rect(6 * ts, 16 * ts, w - 6 * ts, 16.6f * ts, Theme.BORDER, Canvas.L_PANEL);
     }
 }

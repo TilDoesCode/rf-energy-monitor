@@ -1,6 +1,7 @@
 package dev.gridwatch.net;
 
 import dev.gridwatch.GridWatch;
+import dev.gridwatch.data.DisplaySettings;
 import dev.gridwatch.data.GridSnapshot;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -108,16 +109,14 @@ public final class Payloads {
         }
     }
 
-    public record DisplayConfig(BlockPos pos, int view, long focus, int range) implements CustomPacketPayload {
+    public record DisplayConfig(BlockPos pos, DisplaySettings settings) implements CustomPacketPayload {
         public static final Type<DisplayConfig> TYPE = typeOf("display_config");
         public static final StreamCodec<FriendlyByteBuf, DisplayConfig> CODEC = StreamCodec.of(
                 (b, p) -> {
                     b.writeBlockPos(p.pos);
-                    b.writeByte(p.view);
-                    b.writeLong(p.focus);
-                    b.writeByte(p.range);
+                    p.settings.write(b);
                 },
-                b -> new DisplayConfig(b.readBlockPos(), b.readByte(), b.readLong(), b.readByte()));
+                b -> new DisplayConfig(b.readBlockPos(), DisplaySettings.read(b)));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

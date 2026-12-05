@@ -158,9 +158,14 @@ public abstract class BaseGridScreen extends Screen {
         return false;
     }
 
-    protected static void tooltipBox(GuiCanvas c, String[] lines, float x, float y) {
+    protected static float tooltipWidth(GuiCanvas c, String[] lines) {
         float w = 0;
         for (String l : lines) w = Math.max(w, c.textWidth(l, 0.8f));
+        return w + 10;
+    }
+
+    protected static void tooltipBox(GuiCanvas c, String[] lines, float x, float y) {
+        float w = tooltipWidth(c, lines) - 10;
         float h = lines.length * 9 + 6;
         c.rect(x, y, x + w + 10, y + h, 0xF0101418, Canvas.L_TEXT);
         c.frame(x, y, x + w + 10, y + h, 1, Theme.BORDER, Canvas.L_TEXT);

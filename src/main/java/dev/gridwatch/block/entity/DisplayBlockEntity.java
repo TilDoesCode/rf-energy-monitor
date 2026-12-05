@@ -1,6 +1,7 @@
 package dev.gridwatch.block.entity;
 
 import dev.gridwatch.block.GridDisplayBlock;
+import dev.gridwatch.data.DisplaySettings;
 import dev.gridwatch.data.DisplayView;
 import dev.gridwatch.data.GridSnapshot;
 import dev.gridwatch.grid.GridInstance;
@@ -29,9 +30,7 @@ public class DisplayBlockEntity extends BlockEntity {
     private int width = 1, height = 1, cellU, cellV;
     @Nullable
     private GlobalPos link;
-    private int view = DisplayView.OVERVIEW.ordinal();
-    private long focus;
-    private int range;
+    private DisplaySettings settings = DisplaySettings.DEFAULT;
     private byte[] data = new byte[0];
     private boolean linkValid;
 
@@ -82,8 +81,9 @@ public class DisplayBlockEntity extends BlockEntity {
             if (target != null && target.isLoaded(link.pos())
                     && (target.getBlockEntity(link.pos()) instanceof MonitorBlockEntity || target.getBlockEntity(link.pos()) instanceof ControllerBlockEntity)) {
                 GridInstance grid = GridManager.get(target, link.pos());
-                DisplayView v = DisplayView.byId(view);
-                snap = grid.snapshot(v == DisplayView.OVERVIEW || v == DisplayView.MAP || v == DisplayView.RANKING ? 0 : focus, range, false);
+                DisplayView v = settings.displayView();
+                snap = grid.snapshot(v.usesFocus() ? settings.focus() : 0, settings.range(), false);
+                if (settings.needsTopConsumers()) grid.addTopConsumers(snap, 8);
             }
         }
         linkValid = snap != null;
@@ -106,21 +106,15 @@ public class DisplayBlockEntity extends BlockEntity {
     }
 
     public DisplayView view() {
-        return DisplayView.byId(view);
+        return settings.displayView();
     }
 
-    public long focus() {
-        return focus;
+    public DisplaySettings settings() {
+        return settings;
     }
 
-    public int range() {
-        return range;
-    }
-
-    public void configure(int view, long focus, int range) {
-        this.view = DisplayView.byId(view).ordinal();
-        this.focus = focus;
-        this.range = Math.max(0, Math.min(2, range));
+    public void configure(DisplaySettings settings) {
+        this.settings = settings;
         sync();
     }
 
@@ -139,9 +133,7 @@ public class DisplayBlockEntity extends BlockEntity {
             tag.putString("linkDim", link.dimension().location().toString());
             tag.putLong("linkPos", link.pos().asLong());
         }
-        tag.putInt("view", view);
-        tag.putLong("focus", focus);
-        tag.putInt("range", range);
+        settings.save(tag);
         return tag;
     }
 
@@ -151,9 +143,7 @@ public class DisplayBlockEntity extends BlockEntity {
             ResourceLocation dim = ResourceLocation.tryParse(tag.getString("linkDim"));
             if (dim != null) link = GlobalPos.of(ResourceKey.create(Registries.DIMENSION, dim), BlockPos.of(tag.getLong("linkPos")));
         }
-        view = tag.getInt("view");
-        focus = tag.getLong("focus");
-        range = tag.getInt("range");
+        settings = DisplaySettings.load(tag);
     }
 
     private void sync() {
