@@ -124,7 +124,7 @@ public final class GridViews {
         c.rect(x, y, x + w, y + h, Theme.PANEL, Canvas.L_PANEL);
         float lh = 9 * ts;
         float labelW = 34 * ts;
-        float px = x + labelW, py = y + lh + 3 * ts, pw = w - labelW - 4 * ts, ph = h - lh * 2 - 6 * ts;
+        float px = x + labelW, py = y + lh * 1.9f + 3 * ts, pw = w - labelW - 4 * ts, ph = h - lh * 2.9f - 6 * ts;
         if (pw <= 4 || ph <= 4) return;
         float max = fixedMax;
         float min = 0;
@@ -205,7 +205,7 @@ public final class GridViews {
         float rootR = Math.max(10 * ts, scale * 0.11f);
         Map<Long, float[]> pos = new HashMap<>();
         pos.put(root.id, new float[]{cx, cy, rootR});
-        layout(children, root.id, cx, cy, 0, (float) (Math.PI * 2), scale * 0.34f, scale, ts, pos, 1);
+        layout(children, root.id, cx, cy, 0, (float) (Math.PI * 2), scale * 0.34f, scale, ts, pos, 1, Math.max(1f, Math.min(1.8f, w / h)));
         float maxLoad = 1;
         for (SegmentStat s : snap.segments) maxLoad = Math.max(maxLoad, Math.max(s.flowIn, s.subConsumption));
         for (SegmentStat s : snap.segments) {
@@ -259,18 +259,18 @@ public final class GridViews {
     }
 
     private static void layout(Map<Long, List<SegmentStat>> children, long id, float cx, float cy, float a0, float span, float radius,
-                               float scale, float ts, Map<Long, float[]> pos, int depth) {
+                               float scale, float ts, Map<Long, float[]> pos, int depth, float stretch) {
         List<SegmentStat> list = children.getOrDefault(id, List.of());
         if (list.isEmpty()) return;
         int n = list.size();
         float nodeR = Math.max(7 * ts, Math.min(scale * 0.075f, scale * 0.5f / (n + 2)) / (depth > 1 ? 1.25f : 1));
         for (int i = 0; i < n; i++) {
             float a = depth == 1 ? (float) (-Math.PI / 2 + span * i / n) : a0 + span * (i + 0.5f) / n - span / 2;
-            float px = cx + (float) Math.cos(a) * radius, py = cy + (float) Math.sin(a) * radius * 0.82f;
+            float px = cx + (float) Math.cos(a) * radius * stretch, py = cy + (float) Math.sin(a) * radius * 0.9f;
             SegmentStat s = list.get(i);
             pos.put(s.id, new float[]{px, py, nodeR});
             float childSpan = depth == 1 ? (float) Math.min(Math.PI * 0.9, Math.PI * 2 / n) : span / n;
-            layout(children, s.id, px, py, a, childSpan, radius * 0.48f, scale, ts, pos, depth + 1);
+            layout(children, s.id, px, py, a, childSpan, radius * 0.48f, scale, ts, pos, depth + 1, stretch);
         }
     }
 
@@ -325,11 +325,13 @@ public final class GridViews {
 
     public static void displayFrame(Canvas c, float w, float h, float ts, String title, GridSnapshot snap) {
         c.rect(0, 0, w, h, 0xFF06090D, Canvas.L_BG);
-        c.text(title, 6 * ts, 5 * ts, Theme.ACCENT, ts);
-        if (snap != null && snap.root() != null) {
-            String status = snap.hasController ? (snap.shedFrom < 5 ? t("gridwatch.stat.shedding", snap.shedFrom) : t("gridwatch.display.controlled")) : "";
-            c.textRight(status, w - 6 * ts, 5 * ts, snap.shedFrom < 5 ? Theme.WARN : Theme.MUTED, ts * 0.8f);
+        String status = "";
+        if (snap != null && snap.root() != null && snap.hasController) {
+            status = snap.shedFrom < 5 ? t("gridwatch.stat.shedding", snap.shedFrom) : t("gridwatch.display.controlled");
         }
+        float statusW = status.isEmpty() ? 0 : c.textWidth(status, ts * 0.8f) + 10 * ts;
+        c.text(c.fit(title, w - 12 * ts - statusW, ts), 6 * ts, 5 * ts, Theme.ACCENT, ts);
+        if (!status.isEmpty()) c.textRight(status, w - 6 * ts, 5.5f * ts, snap.shedFrom < 5 ? Theme.WARN : Theme.MUTED, ts * 0.8f);
         c.rect(6 * ts, 16 * ts, w - 6 * ts, 16.6f * ts, Theme.BORDER, Canvas.L_PANEL);
     }
 }

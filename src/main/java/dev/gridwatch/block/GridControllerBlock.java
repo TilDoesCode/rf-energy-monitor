@@ -28,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class GridControllerBlock extends HorizontalDirectionalBlock implements EntityBlock {
     public static final MapCodec<GridControllerBlock> CODEC = simpleCodec(GridControllerBlock::new);
-    public static final BooleanProperty ACTIVE = BlockStateProperties.LIT;
+    public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
     private static final VoxelShape SHAPE = Block.box(0.5, 0, 0.5, 15.5, 16, 15.5);
 
     public GridControllerBlock(Properties props) {

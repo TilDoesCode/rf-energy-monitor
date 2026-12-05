@@ -66,7 +66,7 @@ public class ControllerScreen extends MonitorScreen {
             addRenderableWidget(nameBox);
             for (int i = 0; i < 5; i++) {
                 final int level = i;
-                EditBox box = new EditBox(font, fx + 56, y + 66 + (4 - i) * 17, 34, 14, Component.literal("L" + i));
+                EditBox box = new EditBox(font, fx + labelColumn(), y + 66 + (4 - i) * 17, 30, 14, Component.literal("L" + i));
                 box.setMaxLength(3);
                 box.setValue(String.valueOf(thresholds[i]));
                 box.setFilter(s -> s.matches("\\d{0,3}"));
@@ -74,7 +74,7 @@ public class ControllerScreen extends MonitorScreen {
                 thresholdBoxes[i] = box;
                 addRenderableWidget(box);
             }
-            hystBox = new EditBox(font, fx + 56, y + 66 + 5 * 17 + 4, 34, 14, Component.literal("H"));
+            hystBox = new EditBox(font, fx + labelColumn(), y + 66 + 5 * 17 + 4, 30, 14, Component.literal("H"));
             hystBox.setMaxLength(2);
             hystBox.setValue(String.valueOf(hysteresis));
             hystBox.setFilter(s -> s.matches("\\d{0,2}"));
@@ -130,6 +130,12 @@ public class ControllerScreen extends MonitorScreen {
                 }
             }).bounds(left + w - 76, top + h - 22, 70, 16).build());
         }
+    }
+
+    private int labelColumn() {
+        float max = font.width(GridViews.t("gridwatch.shed.hysteresis"));
+        for (int i = 0; i < 5; i++) max = Math.max(max, font.width(GridViews.t("gridwatch.shed.level", i)));
+        return (int) (12 + max * 0.8f + 6);
     }
 
     private void loadConfig() {
@@ -225,10 +231,10 @@ public class ControllerScreen extends MonitorScreen {
             float ly = y + 69 + (4 - i) * 17;
             c.rect(fx, ly, fx + 8, ly + 8, LEVEL_COLORS[i], Canvas.L_MARK);
             c.text(GridViews.t("gridwatch.shed.level", i), fx + 12, ly, Theme.TEXT, 0.8f);
-            c.text(thresholds[i] <= 0 ? GridViews.t("gridwatch.shed.never") : "%", fx + 94, ly, Theme.MUTED, 0.75f);
+            c.text(thresholds[i] <= 0 ? GridViews.t("gridwatch.shed.never") : "%", fx + labelColumn() + 34, ly, Theme.MUTED, 0.75f);
             int count = 0;
             for (SegmentStat s : snap.segments) if (!s.isRoot() && s.priority == i) count++;
-            c.text(GridViews.t("gridwatch.shed.subnets", count), fx + 130, ly, Theme.MUTED, 0.7f);
+            c.textRight(GridViews.t("gridwatch.shed.subnets", count), left + w - 12, ly, Theme.MUTED, 0.7f);
         }
         c.text(GridViews.t("gridwatch.shed.hysteresis"), fx + 12, y + 69 + 5 * 17 + 4, Theme.TEXT, 0.8f);
     }
@@ -322,6 +328,16 @@ public class ControllerScreen extends MonitorScreen {
             }
         }
         return super.mouseClicked(mx, my, button);
+    }
+
+    public void selectRuleSegment(SegmentStat s) {
+        ruleSeg = s.id;
+        ruleMode = s.ruleMode;
+        ruleA = s.ruleA;
+        ruleB = s.ruleB;
+        ruleInvert = s.ruleInvert;
+        maxRate = s.maxRate;
+        rebuildWidgets();
     }
 
     @Override

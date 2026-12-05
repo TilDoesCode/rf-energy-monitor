@@ -30,7 +30,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class NetworkPartitionBlock extends RotatedPillarBlock implements EntityBlock {
     public static final MapCodec<NetworkPartitionBlock> CODEC = simpleCodec(NetworkPartitionBlock::new);
-    public static final BooleanProperty ACTIVE = BlockStateProperties.ENABLED;
+    public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
     private static final VoxelShape Y = Shapes.or(Block.box(2, 0, 2, 14, 3, 14), Block.box(2, 13, 2, 14, 16, 14), Block.box(4, 3, 4, 12, 13, 12));
     private static final VoxelShape X = Shapes.or(Block.box(0, 2, 2, 3, 14, 14), Block.box(13, 2, 2, 16, 14, 14), Block.box(3, 4, 4, 13, 12, 12));
     private static final VoxelShape Z = Shapes.or(Block.box(2, 2, 0, 14, 14, 3), Block.box(2, 2, 13, 14, 14, 16), Block.box(4, 4, 3, 12, 12, 13));

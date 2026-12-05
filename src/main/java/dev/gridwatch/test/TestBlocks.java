@@ -86,6 +86,7 @@ public final class TestBlocks {
         public final EnergyStorage storage;
         public int rate = 100;
         public long consumed;
+        public float wobble;
 
         public TestBE(BlockPos pos, BlockState state) {
             super(BE.get(), pos, state);
@@ -101,13 +102,14 @@ public final class TestBlocks {
         void tick() {
             switch (kind) {
                 case GENERATOR -> {
-                    storage.receiveEnergy(0, false);
-                    int produced = Math.min(rate, storage.getMaxEnergyStored() - storage.getEnergyStored());
+                    int want = wobble <= 0 || level == null ? rate : (int) (rate * (1 + wobble * Math.sin((level.getGameTime() + worldPosition.getZ() * 53) / 160.0)));
+                    int produced = Math.min(want, storage.getMaxEnergyStored() - storage.getEnergyStored());
                     setEnergy(storage.getEnergyStored() + produced);
                     pushToNeighbors();
                 }
                 case CONSUMER -> {
-                    int used = Math.min(rate, storage.getEnergyStored());
+                    int want = wobble <= 0 || level == null ? rate : (int) (rate * (1 + wobble * Math.sin((level.getGameTime() + worldPosition.getX() * 37) / 90.0)));
+                    int used = Math.min(want, storage.getEnergyStored());
                     setEnergy(storage.getEnergyStored() - used);
                     consumed += used;
                 }

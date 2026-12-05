@@ -124,7 +124,7 @@ L = {
  "gridwatch.shed.enabled": ("Load shedding: ON", "Lastabwurf: AN"),
  "gridwatch.shed.help": ("When the storage level drops below a threshold, all subnets of that priority and higher are switched off. They come back once the level is above threshold + hysteresis. Without storage, subnets are shed one level at a time while consumption exceeds production.",
                          "Fällt der Speicherstand unter eine Schwelle, werden alle Subnetze dieser und höherer Prioritätsstufen abgeschaltet. Sie kommen zurück, sobald der Stand über Schwelle + Hysterese liegt. Ohne Speicher wird stufenweise abgeschaltet, solange der Verbrauch die Erzeugung übersteigt."),
- "gridwatch.shed.hysteresis": ("Hysteresis %", "Hysterese %"),
+ "gridwatch.shed.hysteresis": ("Hysteresis %%", "Hysterese %%"),
  "gridwatch.shed.level": ("Level %s below", "Stufe %s unter"),
  "gridwatch.shed.mode_balance": ("Mode: production vs. consumption (no storage)", "Modus: Erzeugung vs. Verbrauch (kein Speicher)"),
  "gridwatch.shed.mode_storage": ("Mode: storage level", "Modus: Speicherstand"),
@@ -132,7 +132,7 @@ L = {
  "gridwatch.shed.status_disabled": ("Load shedding disabled", "Lastabwurf deaktiviert"),
  "gridwatch.shed.status_none": ("All subnets supplied", "Alle Subnetze versorgt"),
  "gridwatch.shed.subnets": ("%s subnets", "%s Subnetze"),
- "gridwatch.shed.thresholds": ("Thresholds (storage %)", "Schwellen (Speicher-%)"),
+ "gridwatch.shed.thresholds": ("Thresholds (storage %%)", "Schwellen (Speicher-%%)"),
 
  "gridwatch.stat.balance": ("Balance", "Bilanz"),
  "gridwatch.stat.capacity": ("Capacity", "Kapazität"),

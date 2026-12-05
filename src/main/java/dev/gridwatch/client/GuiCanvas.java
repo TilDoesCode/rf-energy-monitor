@@ -23,7 +23,7 @@ public final class GuiCanvas extends Canvas {
         Matrix4f m = g.pose().last().pose();
         VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
         float z = layer * 0.5f;
-        if (area >= 0) {
+        if (area <= 0) {
             vc.addVertex(m, x1, y1, z).setColor(argb);
             vc.addVertex(m, x2, y2, z).setColor(argb);
             vc.addVertex(m, x3, y3, z).setColor(argb);

@@ -44,6 +44,7 @@ neoForge {
             gameDirectory = project.file('runs/demo')
             systemProperty 'gridwatch.testblocks', 'true'
             systemProperty 'gridwatch.demo', 'true'
+            programArguments.addAll('--width', '1600', '--height', '900')
         }
         configureEach {
             systemProperty 'forge.logging.markers', 'REGISTRIES'
@@ -91,4 +92,10 @@ neoForge.ideSyncTask generateModMetadata
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+// Test fixtures (test blocks, game tests, demo director) stay out of the release jar.
+tasks.named('jar', Jar) {
+    exclude 'dev/gridwatch/test/**'
+    exclude 'data/gridwatch/structure/**'
 }

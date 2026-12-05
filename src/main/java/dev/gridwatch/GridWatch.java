@@ -36,6 +36,7 @@ public class GridWatch {
     public GridWatch(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         ModRegistry.register(modBus);
+        if (Boolean.getBoolean("gridwatch.demo") && net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) dev.gridwatch.test.DemoDirector.init();
         modBus.addListener(ModNetwork::register);
         modBus.addListener(GridWatch::registerCapabilities);
         modBus.addListener((ModConfigEvent.Loading e) -> TrackedEnergyStorage.enabled = Config.flowTracking());
