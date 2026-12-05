@@ -78,13 +78,13 @@ public final class FlowTracker {
         hasTicker = false;
     }
 
-    static void onReceive(ResourceKey<Level> dim, long pos, int amount) {
+    public static void onReceive(ResourceKey<Level> dim, long pos, long amount) {
         if (!onServerThread()) return;
         counter(dim, pos).in += amount;
         if (hasTicker && tickerDim == dim && tickerPos != pos) counter(dim, tickerPos).out += amount;
     }
 
-    static void onExtract(ResourceKey<Level> dim, long pos, int amount) {
+    public static void onExtract(ResourceKey<Level> dim, long pos, long amount) {
         if (!onServerThread()) return;
         counter(dim, pos).out += amount;
         if (hasTicker && tickerDim == dim && tickerPos != pos) counter(dim, tickerPos).in += amount;

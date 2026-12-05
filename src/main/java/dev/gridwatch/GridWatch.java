@@ -15,6 +15,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
@@ -37,6 +38,7 @@ public class GridWatch {
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         ModRegistry.register(modBus);
         if (Boolean.getBoolean("gridwatch.demo") && net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) dev.gridwatch.test.DemoDirector.init();
+        if (ModList.get().isLoaded("mekanism")) dev.gridwatch.compat.mekanism.MekanismBridge.init();
         modBus.addListener(ModNetwork::register);
         modBus.addListener(GridWatch::registerCapabilities);
         modBus.addListener((ModConfigEvent.Loading e) -> TrackedEnergyStorage.enabled = Config.flowTracking());

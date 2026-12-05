@@ -49,12 +49,12 @@ public class MixedModGameTests {
         h.setBlock(new BlockPos(x, y, z), b);
     }
 
-    private static void partition(GameTestHelper h, int x, int y, int z, Direction.Axis axis, String name, int priority) {
+    static void partition(GameTestHelper h, int x, int y, int z, Direction.Axis axis, String name, int priority) {
         h.setBlock(new BlockPos(x, y, z), ModRegistry.NETWORK_PARTITION.get().defaultBlockState().setValue(RotatedPillarBlock.AXIS, axis));
         ((PartitionBlockEntity) h.getBlockEntity(new BlockPos(x, y, z))).configure(name, priority, PartitionBlockEntity.COLORS[priority], true, 0, 0);
     }
 
-    private static void logRoles(String test, GridInstance g) {
+    static void logRoles(String test, GridInstance g) {
         Map<String, String> roles = new TreeMap<>();
         for (DeviceNode n : g.topology().nodes.values()) {
             roles.merge(BuiltInRegistries.BLOCK.getKey(n.block) + " -> " + n.role.key(), "1", (a, b) -> String.valueOf(Integer.parseInt(a) + 1));
@@ -64,7 +64,7 @@ public class MixedModGameTests {
         GridWatch.LOG.info(sb.toString());
     }
 
-    private static void logSnapshot(String test, GridSnapshot s) {
+    static void logSnapshot(String test, GridSnapshot s) {
         StringBuilder sb = new StringBuilder("[GridWatch-IT] ").append(test).append(" segments:");
         for (SegmentStat st : s.segments) {
             sb.append(String.format("\n    %-16s P%d state=%d prod=%.1f cons=%.1f flowIn=%.1f stored=%d/%d producers=%d consumers=%d storages=%d cables=%d",
@@ -247,7 +247,7 @@ public class MixedModGameTests {
         });
     }
 
-    private static SegmentStat byName(GridSnapshot s, String name) {
+    static SegmentStat byName(GridSnapshot s, String name) {
         for (SegmentStat st : s.segments) if (st.name.equals(name)) return st;
         return null;
     }

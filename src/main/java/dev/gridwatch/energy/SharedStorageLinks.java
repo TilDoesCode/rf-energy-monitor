@@ -23,13 +23,18 @@ public final class SharedStorageLinks {
     private SharedStorageLinks() {
     }
 
-    static synchronized void report(IEnergyStorage storage, ResourceKey<Level> dim, LongSet positions) {
-        if (storage.getMaxEnergyStored() <= 0) return;
+    static void report(IEnergyStorage storage, ResourceKey<Level> dim, LongSet positions) {
+        report(storage, storage.getMaxEnergyStored(), dim, positions);
+    }
+
+    /** {@code key} is the shared buffer object (compared by identity), {@code capacity} must be positive to count. */
+    public static synchronized void report(Object key, long capacity, ResourceKey<Level> dim, LongSet positions) {
+        if (capacity <= 0) return;
         BlockPos first = BlockPos.of(positions.iterator().nextLong());
         boolean spread = false;
         for (long p : positions) if (BlockPos.of(p).distManhattan(first) > 2) spread = true;
         if (!spread) return;
-        int id = System.identityHashCode(storage);
+        int id = System.identityHashCode(key);
         Set<GlobalPos> group = GROUPS.computeIfAbsent(id, k -> new HashSet<>());
         for (long p : positions) {
             GlobalPos g = GlobalPos.of(dim, BlockPos.of(p));

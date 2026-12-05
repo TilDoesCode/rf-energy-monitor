@@ -1,5 +1,6 @@
 package dev.gridwatch.mixin;
 
+import dev.gridwatch.energy.CapabilityWrappers;
 import dev.gridwatch.energy.TrackedEnergyStorage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -18,9 +19,13 @@ public abstract class BlockCapabilityMixin {
     @Inject(method = "getCapability", at = @At("RETURN"), cancellable = true)
     private void gridwatch$wrapEnergy(Level level, BlockPos pos, BlockState state, BlockEntity blockEntity, Object context,
                                       CallbackInfoReturnable<Object> cir) {
-        if ((Object) this != Capabilities.EnergyStorage.BLOCK || level.isClientSide()) return;
-        if (cir.getReturnValue() instanceof IEnergyStorage storage) {
-            cir.setReturnValue(TrackedEnergyStorage.wrap(storage, level, pos));
+        Object value = cir.getReturnValue();
+        if (value == null || level.isClientSide()) return;
+        if ((Object) this == Capabilities.EnergyStorage.BLOCK) {
+            if (value instanceof IEnergyStorage storage) cir.setReturnValue(TrackedEnergyStorage.wrap(storage, level, pos));
+            return;
         }
+        CapabilityWrappers.Wrapper wrapper = CapabilityWrappers.get((BlockCapability<?, ?>) (Object) this);
+        if (wrapper != null) cir.setReturnValue(wrapper.wrap(value, level, pos));
     }
 }
