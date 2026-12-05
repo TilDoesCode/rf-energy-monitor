@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "gridwatch:block/grid_monitor"
+    },
+    "facing=east": {
+      "model": "gridwatch:block/grid_monitor",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "gridwatch:block/grid_monitor",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "gridwatch:block/grid_monitor",
+      "y": 270
+    }
+  }
+}

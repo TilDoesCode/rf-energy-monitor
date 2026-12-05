@@ -1,0 +1,46 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "gridwatch:block/display_back",
+    "display_glass": "gridwatch:block/display_glass",
+    "display_back": "gridwatch:block/display_back",
+    "display_edge": "gridwatch:block/display_edge"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 13],
+      "to": [16, 16, 16],
+      "faces": {
+        "north": {
+          "uv": [0, 0, 16, 16],
+          "texture": "#display_glass"
+        },
+        "south": {
+          "uv": [0, 0, 16, 16],
+          "texture": "#display_back",
+          "cullface": "south"
+        },
+        "east": {
+          "uv": [13, 0, 16, 16],
+          "texture": "#display_edge",
+          "cullface": "east"
+        },
+        "west": {
+          "uv": [16, 0, 13, 16],
+          "texture": "#display_edge",
+          "cullface": "west"
+        },
+        "up": {
+          "uv": [0, 0, 16, 3],
+          "texture": "#display_edge",
+          "cullface": "up"
+        },
+        "down": {
+          "uv": [0, 3, 16, 0],
+          "texture": "#display_edge",
+          "cullface": "down"
+        }
+      }
+    }
+  ]
+}

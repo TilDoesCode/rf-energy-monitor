@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "active=false,axis=x": {
+      "model": "gridwatch:block/network_partition_off",
+      "x": 90,
+      "y": 90
+    },
+    "active=false,axis=y": {
+      "model": "gridwatch:block/network_partition_off"
+    },
+    "active=false,axis=z": {
+      "model": "gridwatch:block/network_partition_off",
+      "x": 90
+    },
+    "active=true,axis=x": {
+      "model": "gridwatch:block/network_partition_on",
+      "x": 90,
+      "y": 90
+    },
+    "active=true,axis=y": {
+      "model": "gridwatch:block/network_partition_on"
+    },
+    "active=true,axis=z": {
+      "model": "gridwatch:block/network_partition_on",
+      "x": 90
+    }
+  }
+}

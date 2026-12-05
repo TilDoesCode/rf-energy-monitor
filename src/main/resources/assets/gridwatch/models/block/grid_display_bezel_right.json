@@ -1,0 +1,42 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "gridwatch:block/display_bezel",
+    "display_bezel": "gridwatch:block/display_bezel"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 12],
+      "to": [1, 16, 13],
+      "faces": {
+        "north": {
+          "uv": [15, 0, 16, 16],
+          "texture": "#display_bezel"
+        },
+        "south": {
+          "uv": [0, 0, 1, 16],
+          "texture": "#display_bezel"
+        },
+        "east": {
+          "uv": [3, 0, 4, 16],
+          "texture": "#display_bezel"
+        },
+        "west": {
+          "uv": [12, 0, 13, 16],
+          "texture": "#display_bezel",
+          "cullface": "west"
+        },
+        "up": {
+          "uv": [0, 12, 1, 13],
+          "texture": "#display_bezel",
+          "cullface": "up"
+        },
+        "down": {
+          "uv": [0, 3, 1, 4],
+          "texture": "#display_bezel",
+          "cullface": "down"
+        }
+      }
+    }
+  ]
+}
