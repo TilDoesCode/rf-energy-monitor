@@ -34,7 +34,7 @@ public final class ModNetwork {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("1");
+        PayloadRegistrar r = event.registrar("2");
         r.playToServer(Payloads.Subscribe.TYPE, Payloads.Subscribe.CODEC, ModNetwork::onSubscribe);
         r.playToServer(Payloads.PartitionConfig.TYPE, Payloads.PartitionConfig.CODEC, ModNetwork::onPartitionConfig);
         r.playToServer(Payloads.PartitionRule.TYPE, Payloads.PartitionRule.CODEC, ModNetwork::onPartitionRule);
@@ -121,7 +121,7 @@ public final class ModNetwork {
         ServerLevel level = near(ctx, p.pos());
         if (level != null && level.getBlockEntity(p.pos()) instanceof DisplayBlockEntity be
                 && level.getBlockEntity(be.masterPos()) instanceof DisplayBlockEntity master) {
-            master.configure(p.view(), p.focus(), p.range());
+            master.configure(p.settings());
         }
     }
 

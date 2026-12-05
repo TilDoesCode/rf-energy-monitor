@@ -3,9 +3,8 @@ package dev.gridwatch.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.gridwatch.block.GridDisplayBlock;
 import dev.gridwatch.block.entity.DisplayBlockEntity;
-import dev.gridwatch.data.DisplayView;
+import dev.gridwatch.client.view.DisplayModes;
 import dev.gridwatch.data.GridSnapshot;
-import dev.gridwatch.data.SegmentStat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -16,7 +15,7 @@ import org.joml.Matrix4f;
 
 /** Draws the live screen of a display multiblock from its top-left (master) block. */
 public class DisplayRenderer implements BlockEntityRenderer<DisplayBlockEntity> {
-    private static final float UNITS_PER_BLOCK = 128f;
+    public static final float UNITS_PER_BLOCK = 128f, BEZEL = 1 / 16f;
 
     public DisplayRenderer(BlockEntityRendererProvider.Context ctx) {
     }
@@ -26,10 +25,10 @@ public class DisplayRenderer implements BlockEntityRenderer<DisplayBlockEntity> 
         if (!be.isMaster()) return;
         Direction facing = be.facing();
         Direction right = GridDisplayBlock.right(facing);
-        float bezel = 1 / 16f;
-        float depth = 0.5f - 13 / 16f - 0.004f;
-        float ox = 0.5f + right.getStepX() * (-0.5f + bezel) + facing.getStepX() * -depth;
-        float oz = 0.5f + right.getStepZ() * (-0.5f + bezel) + facing.getStepZ() * -depth;
+        float bezel = BEZEL;
+        float depth = 0.5f - 13 / 16f + 0.004f;
+        float ox = 0.5f + right.getStepX() * (-0.5f + bezel) + facing.getStepX() * depth;
+        float oz = 0.5f + right.getStepZ() * (-0.5f + bezel) + facing.getStepZ() * depth;
         float oy = 1 - bezel;
         float s = 1 / UNITS_PER_BLOCK;
         pose.pushPose();
@@ -50,30 +49,9 @@ public class DisplayRenderer implements BlockEntityRenderer<DisplayBlockEntity> 
             c.textCentered(GridViews.t(be.link() == null ? "gridwatch.display.unlinked" : "gridwatch.display.no_signal"), w / 2, h / 2 - 5 * ts, Theme.MUTED, ts);
             if (be.link() == null) c.textCentered(GridViews.t("gridwatch.display.howto"), w / 2, h / 2 + 7 * ts, Theme.alpha(Theme.MUTED, 0xA0), ts * 0.6f);
         } else {
-            drawView(c, snap, be.view(), w, h, ts, time);
+            DisplayModes.draw(c, snap, be.settings(), w, h, be.width(), be.height(), time);
         }
         pose.popPose();
-    }
-
-    public static void drawView(Canvas c, GridSnapshot snap, DisplayView view, float w, float h, float ts, float time) {
-        SegmentStat focus = snap.focus();
-        String title = switch (view) {
-            case SUBNET, POWER_GRAPH, STORAGE_GRAPH -> GridViews.name(focus);
-            default -> snap.gridName.isEmpty() ? GridViews.t("gridwatch.segment.root") : snap.gridName;
-        };
-        GridViews.displayFrame(c, w, h, ts, title + " · " + GridViews.t(view.key()), snap);
-        float x = 6 * ts, y = 20 * ts, cw = w - 12 * ts, ch = h - 26 * ts;
-        switch (view) {
-            case OVERVIEW -> GridViews.overview(c, snap, snap.root(), x, y, cw, ch, ts);
-            case POWER_GRAPH -> GridViews.powerGraph(c, snap, x, y, cw, ch, ts);
-            case STORAGE_GRAPH -> GridViews.storageGraph(c, snap, x, y, cw, ch, ts);
-            case MAP -> GridViews.map(c, snap, x, y, cw, ch, ts, Long.MIN_VALUE, Long.MIN_VALUE, time);
-            case RANKING -> GridViews.ranking(c, snap, x, y, cw, ch, ts, false, Long.MIN_VALUE);
-            case SUBNET -> {
-                GridViews.subnetHeader(c, focus, x, y, cw, ts);
-                GridViews.overview(c, snap, focus, x, y + 26 * ts, cw, ch - 26 * ts, ts);
-            }
-        }
     }
 
     @Override

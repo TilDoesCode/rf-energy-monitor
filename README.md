@@ -12,8 +12,28 @@
 | **Netz-Monitor** | An eine beliebige Energieleitung anschließen, Rechtsklick: Übersicht (Erzeuger, Verbraucher, Speicher, Erzeugung/Verbrauch in FE/t, Füllstand), interaktive Subnetz-Karte, Rangliste der Subnetze, Verlaufsgraphen (5 min / 1 h / 24 h) und eine Geräteliste mit Namen. |
 | **Netzwerk-Partition** | Ersetzt ein Leitungsstück und trennt das Netz in ein Subnetz. Unbegrenzter, verlustfreier Durchsatz. Name, Priorität 0–4, Kartenfarbe, Ein/Aus, Richtung. **Redstone-Eingang**: ignorieren / Signal = AUS (Standard, z. B. Hebel als Not-Aus) / Signal = AN. |
 | **Stromnetz-Controller** | Alle Monitor-Ansichten plus **Lastabwurf nach Priorität** (Schwellen je Stufe + Hysterese; ohne Speicher: Erzeugung vs. Verbrauch) und **Regeln pro Subnetz**: Ingame-Uhrzeit, Echtzeit, Speicherstand, Redstone am Controller, immer an/aus – plus **maximaler Verbrauch (FE/t) pro Subnetz**. |
-| **Netz-Display** | Dünnes Wandpanel, beliebig zu Rechtecken kombinierbar (bis 16×16). Zeigt Übersicht, Leistungs- oder Speichergraph, Subnetz-Karte, Rangliste oder ein einzelnes Subnetz. |
+| **Netz-Display** | Dünnes Wandpanel, beliebig zu Rechtecken kombinierbar (bis 16×16). 17 Anzeigemodi, die sich an Größe und Seitenverhältnis anpassen (siehe unten). Einstellung per Rechtsklick mit Live-Vorschau im echten Seitenverhältnis. |
 | **Netz-Analysator** | Beim Anschauen eines FE-Blocks: Name, Rolle, Speicher, Ein-/Ausgang, *„Teil von: Mobfarm“*, Priorität und Status (z. B. *Am Limit*, *Lastabwurf*). |
+
+### Netzplan (Karte)
+Das Hauptnetz ist ein Chip in der Mitte (Netto-Leistung groß, Erzeugung/Verbrauch, Füllstand). Subnetze sind Karten links und rechts davon (Farbe, Name, Priorität, Status, Netto-FE/t, Balken für Limit bzw. Verbrauchsanteil, Geräteanzahl). Leiterbahnen verbinden alles; **Punkte zeigen den echten Energiefluss** (Richtung, Tempo und Dichte nach Durchsatz), abgeschaltete Subnetze haben eine gestrichelte rote Bahn. Verschachtelte Subnetze stehen in weiter außen liegenden Spalten oder – wenn der Platz knapp ist – eingerückt unter ihrem Elternnetz. Im Monitor: Hover zeigt Details, Klick öffnet ein Detailfeld mit Verlauf und „Fokussieren“, Mausrad zoomt, Ziehen verschiebt, Doppelklick/„Einpassen“ setzt zurück.
+
+### Display-Modi
+| Modus | ab Größe | Inhalt |
+|---|---|---|
+| Großer Wert | 1×1 | Eine große Zahl: Netto-Leistung (Standard), Erzeugung, Verbrauch, Speicher, Füllstand oder Fluss ins Subnetz, mit Trendpfeil |
+| Wert + Verlauf | 2×1 | Derselbe Wert plus Verlauf mit Min/Max |
+| Speicher-Tank | 1×1 | Füllstand als Tank (senkrecht/waagerecht je nach Form), „voll/leer in …“ |
+| Bilanz | 2×1 | Erzeugung gegen Verbrauch mit Netto-Wert |
+| Restlaufzeit | 1×1 | „2h 13m bis leer“ / „bis voll“ / „Stabil“ |
+| Statustafel | 1×2 | Alle Subnetze mit Statuslampe und Netto-FE/t, mehrspaltig auf breiten Displays |
+| Warnungen | 2×1 | Lastabwurf, Limits, niedriger Speicher, abgeschaltete Subnetze – sonst „Alles in Ordnung“ |
+| Geräte | 2×1 | Anzahl Erzeuger, Verbraucher, Speicher, Leitungen |
+| Top-Verbraucher | 2×2 | Die größten Verbraucher mit Balken |
+| Dashboard (auto) | jede | Kacheln passend zur Größe (1×1 Wert … 5×3+ mit Karte) |
+| Rotation | jede | Wechselt alle 5/10/20/30 s durch ausgewählte Modi |
+
+Dazu die bisherigen Modi Übersicht, Leistungs-/Speichergraph, Subnetz-Karte, Rangliste und Einzelnes Subnetz. Die Kopfzeile verschwindet auf kleinen Displays automatisch (oder per Schalter an/aus).
 
 ### Analysator-Bedienung
 - **Schleichen + Rechtsklick auf Monitor/Controller**: koppeln.

@@ -125,6 +125,14 @@ public final class DemoDirector {
         shot("02_base_overview");
         tp(12.5, 2.5, 3.5, 150, 30);
         shot("03_partitions_closeup");
+        tp(9.5, 1.2, -3.0, 180, -3);
+        shot("04_display_sizes");
+        tp(5.0, 1.6, -7.0, 180, -6);
+        shot("07_display_modes_closeup");
+        tp(15.0, 1.0, -7.5, 180, -4);
+        shot("05_display_bigmap");
+        tp(4.5, 1.0, -9.0, 180, -2);
+        shot("06_display_small_closeup");
         act(() -> mc.options.hideGui = false);
         tp(1.5, 1, 3.5, 180, 20);
         screen(() -> new MonitorScreen(DemoBuilder.monitor));
@@ -139,6 +147,25 @@ public final class DemoDirector {
         act(() -> current().selectTab(4));
         wait(30);
         shot("14_monitor_devices");
+        screen(() -> new MonitorScreen(DemoBuilder.bigMonitor));
+        act(() -> current().selectTab(1));
+        wait(20);
+        shot("15_map_nested");
+        act(() -> selectOnMap(DemoBuilder.bigMonitor, "Schmelzerei"));
+        wait(50);
+        shot("16_map_detail");
+        act(() -> selectOnMap(DemoBuilder.bigMonitor, "Gewächshaus"));
+        wait(50);
+        shot("17_map_detail_right");
+        act(() -> ((MonitorScreen) mc.screen).mapPanel().select(Long.MIN_VALUE));
+        act(() -> hoverOnMap(DemoBuilder.bigMonitor, "Mobfarm"));
+        wait(10);
+        shot("18_map_hover");
+        act(() -> BaseGridScreen.demoMouse = null);
+        screen(() -> new MonitorScreen(DemoBuilder.emptyMonitor));
+        act(() -> current().selectTab(1));
+        wait(20);
+        shot("19_map_empty");
         screen(() -> new ControllerScreen(DemoBuilder.controller));
         act(() -> current().selectTab(5));
         wait(20);
@@ -154,6 +181,17 @@ public final class DemoDirector {
         shot("30_partition");
         screen(() -> new DisplayScreen(DemoBuilder.wallDisplay));
         shot("31_display_config");
+        screen(() -> new DisplayScreen(DemoBuilder.sizeDash));
+        wait(20);
+        shot("32_display_config_dashboard");
+        screen(() -> new DisplayScreen(DemoBuilder.sizeTrend));
+        wait(20);
+        shot("33_display_config_trend");
+        screen(() -> new DisplayScreen(DemoBuilder.sizeBig));
+        act(() -> ((DisplayScreen) mc.screen).selectView(dev.gridwatch.data.DisplayView.CAROUSEL));
+        wait(30);
+        shot("34_display_config_carousel");
+        act(() -> ((DisplayScreen) mc.screen).selectView(dev.gridwatch.data.DisplayView.BIG_VALUE));
         act(() -> mc.setScreen(null));
         act(() -> {
             ItemStack analyzer = new ItemStack(ModRegistry.GRID_ANALYZER.get());
@@ -165,6 +203,8 @@ public final class DemoDirector {
         tp(8.6, 0.2, -2.5, -90, 25);
         wait(40);
         shot("40_analyzer_hud");
+        act(() -> org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1920, 1080));
+        wait(20);
         act(() -> {
             mc.options.guiScale().set(4);
             mc.resizeDisplay();
@@ -172,6 +212,36 @@ public final class DemoDirector {
         screen(() -> new MonitorScreen(DemoBuilder.monitor));
         act(() -> current().selectTab(1));
         shot("50_monitor_map_guiscale4");
+        act(() -> current().selectTab(0));
+        shot("53_monitor_overview_guiscale4");
+        screen(() -> new MonitorScreen(DemoBuilder.bigMonitor));
+        act(() -> current().selectTab(1));
+        act(() -> selectOnMap(DemoBuilder.bigMonitor, "Schmelzerei"));
+        wait(40);
+        shot("54_map_detail_guiscale4");
+        screen(() -> new DisplayScreen(DemoBuilder.sizeDash));
+        shot("55_display_config_guiscale4");
+        act(() -> org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1600, 900));
+        wait(20);
+        act(() -> {
+            mc.options.guiScale().set(2);
+            mc.resizeDisplay();
+        });
+        screen(() -> new MonitorScreen(DemoBuilder.bigMonitor));
+        act(() -> current().selectTab(1));
+        shot("51_monitor_map_guiscale2");
+        act(() -> current().selectTab(0));
+        shot("52_monitor_overview_guiscale2");
+        act(() -> current().selectTab(2));
+        shot("56_monitor_subnets_guiscale2");
+        act(() -> current().selectTab(4));
+        wait(20);
+        shot("57_monitor_devices_guiscale2");
+        screen(() -> new ControllerScreen(DemoBuilder.controller));
+        act(() -> current().selectTab(5));
+        shot("58_controller_shedding_guiscale2");
+        screen(() -> new DisplayScreen(DemoBuilder.sizeDash));
+        shot("59_display_config_guiscale2");
         act(() -> mc.setScreen(null));
         act(() -> {
             mc.options.guiScale().set(3);
@@ -180,7 +250,7 @@ public final class DemoDirector {
             mc.getLanguageManager().setSelected("en_us");
             mc.reloadResourcePacks();
         });
-        wait(100);
+        wait(400);
         screen(() -> new MonitorScreen(DemoBuilder.monitor));
         shot("60_monitor_overview_en");
         act(() -> current().selectTab(1));
@@ -189,6 +259,19 @@ public final class DemoDirector {
         act(() -> mc.options.hideGui = true);
         tp(9.5, 1.2, -1.5, 0, 8);
         shot("62_display_wall_en");
+        tp(9.5, 1.2, -3.0, 180, -3);
+        shot("63_display_sizes_en");
+        act(() -> mc.options.hideGui = false);
+        tp(1.5, 1, 3.5, 180, 20);
+        screen(() -> new MonitorScreen(DemoBuilder.bigMonitor));
+        act(() -> current().selectTab(1));
+        act(() -> selectOnMap(DemoBuilder.bigMonitor, "Mobfarm"));
+        wait(50);
+        shot("64_map_detail_en");
+        screen(() -> new DisplayScreen(DemoBuilder.sizeStatus));
+        wait(20);
+        shot("65_display_config_en");
+        act(() -> mc.setScreen(null));
         steps.add(() -> {
             mc.options.languageCode = "de_de";
             mc.options.save();
@@ -198,6 +281,23 @@ public final class DemoDirector {
 
     private static BaseGridScreen current() {
         return (BaseGridScreen) Minecraft.getInstance().screen;
+    }
+
+    private static void selectOnMap(BlockPos pos, String name) {
+        GridSnapshot s = ClientData.get(pos);
+        if (s == null || !(Minecraft.getInstance().screen instanceof MonitorScreen ms)) return;
+        for (SegmentStat st : s.segments) if (st.name.equals(name)) ms.mapPanel().select(st.id);
+    }
+
+    private static void hoverOnMap(BlockPos pos, String name) {
+        Minecraft mc = Minecraft.getInstance();
+        GridSnapshot s = ClientData.get(pos);
+        if (s == null || !(mc.screen instanceof MonitorScreen ms)) return;
+        for (SegmentStat st : s.segments) {
+            float[] c = st.name.equals(name) ? ms.mapPanel().cardCenter(st.id) : null;
+            if (c == null) continue;
+            BaseGridScreen.demoMouse = new int[]{(int) c[0], (int) c[1]};
+        }
     }
 
     private static void focusByName(String name) {

@@ -4,6 +4,7 @@ import dev.gridwatch.block.GridDisplayBlock;
 import dev.gridwatch.block.entity.ControllerBlockEntity;
 import dev.gridwatch.block.entity.DisplayBlockEntity;
 import dev.gridwatch.block.entity.PartitionBlockEntity;
+import dev.gridwatch.data.DisplaySettings;
 import dev.gridwatch.data.DisplayView;
 import dev.gridwatch.logic.ScheduleRule;
 import dev.gridwatch.registry.ModRegistry;
@@ -24,6 +25,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 /** Builds a showcase base with real mod machines for screenshots (dev only, -Dgridwatch.demo=true). */
 public final class DemoBuilder {
     public static BlockPos monitor, controller, partition, analyzerTarget, wallDisplay;
+    public static BlockPos emptyMonitor, bigMonitor, sizeBig, sizeRuntime, sizeTrend, sizeBalance, sizeStatus, sizeDash, sizeMap;
 
     private DemoBuilder() {
     }
@@ -127,22 +129,97 @@ public final class DemoBuilder {
         // Display wall facing north at z = 7
         for (int x = 0; x <= 17; x++) for (int y = 0; y <= 5; y++) l.setBlock(o.offset(x, y, 8), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), 2);
         BlockState d = ModRegistry.GRID_DISPLAY.get().defaultBlockState().setValue(GridDisplayBlock.FACING, Direction.NORTH);
-        wall(l, o, d, 12, 16, 1, 4, DisplayView.MAP);
-        wall(l, o, d, 6, 10, 1, 4, DisplayView.POWER_GRAPH);
-        wall(l, o, d, 1, 4, 1, 3, DisplayView.OVERVIEW);
+        wall(l, o, d, 12, 16, 1, 4, 7, DisplayView.MAP, monitor);
+        wall(l, o, d, 6, 10, 1, 4, 7, DisplayView.POWER_GRAPH, monitor);
+        wall(l, o, d, 1, 4, 1, 3, 7, DisplayView.OVERVIEW, monitor);
         wallDisplay = o.offset(14, 2, 7);
+        bigGrid(l, o);
+        sizeWall(l, o);
+        set(l, o.offset(21, 0, 4), cable);
+        set(l, o.offset(22, 0, 4), cable);
+        hidden(l, o.offset(21, -1, 4), TestBlocks.GENERATOR.get(), 120, 0.2f);
+        emptyMonitor = o.offset(23, 0, 4);
+        l.setBlock(emptyMonitor, ModRegistry.GRID_MONITOR.get().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH), 3);
         l.setDayTime(6000);
         l.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, l.getServer());
         l.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_WEATHER_CYCLE).set(false, l.getServer());
         l.setWeatherParameters(100000, 0, false, false);
     }
 
-    private static void wall(ServerLevel l, BlockPos o, BlockState d, int x0, int x1, int y0, int y1, DisplayView view) {
-        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) l.setBlock(o.offset(x, y, 7), d, 3);
-        BlockPos any = o.offset(x0, y0, 7);
+    private static BlockPos wall(ServerLevel l, BlockPos o, BlockState d, int x0, int x1, int y0, int y1, int z, DisplayView view, BlockPos link) {
+        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) l.setBlock(o.offset(x, y, z), d, 3);
+        BlockPos any = o.offset(x0, y0, z);
         if (l.getBlockEntity(any) instanceof DisplayBlockEntity be && l.getBlockEntity(be.masterPos()) instanceof DisplayBlockEntity m) {
-            m.setLink(GlobalPos.of(l.dimension(), monitor));
-            m.configure(view.ordinal(), 0, 0);
+            m.setLink(GlobalPos.of(l.dimension(), link));
+            m.configure(DisplaySettings.DEFAULT.withView(view.ordinal()));
         }
+        return any;
+    }
+
+    /** A second, larger grid with 13 subnets nested three levels deep (north of the base). */
+    private static void bigGrid(ServerLevel l, BlockPos o) {
+        String cable = "mekanism:basic_universal_cable";
+        for (int x = -2; x <= 26; x++) for (int z = -32; z <= -13; z++) {
+            for (int y = 0; y <= 8; y++) l.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            l.setBlock(o.offset(x, -1, z), Blocks.SMOOTH_STONE.defaultBlockState(), 2);
+        }
+        int bus = -16;
+        for (int x = 0; x <= 23; x++) set(l, o.offset(x, 0, bus), cable);
+        for (int x : new int[]{2, 8, 14, 20}) hidden(l, o.offset(x, -1, bus), TestBlocks.GENERATOR.get(), 520, 0.3f);
+        set(l, o.offset(4, 0, bus + 1), "powah:energy_cell_hardened");
+        set(l, o.offset(5, 0, bus + 1), "mekanism:advanced_energy_cube");
+        fill(l, o.offset(4, 0, bus + 1), 6_000_000);
+        fill(l, o.offset(5, 0, bus + 1), 3_000_000);
+        bigMonitor = o.offset(1, 0, bus + 1);
+        l.setBlock(bigMonitor, ModRegistry.GRID_MONITOR.get().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH), 3);
+        BlockPos ctrl = o.offset(2, 0, bus + 1);
+        l.setBlock(ctrl, ModRegistry.GRID_CONTROLLER.get().defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH), 3);
+        chain(l, o, 1, bus, "Erzverarbeitung", 1, 0xFF3FA7D6, 260);
+        chain(l, o, 1, bus - 4, "Zerkleinerer", 2, 0xFF6FC3F0, 180);
+        side(l, o, 1, bus - 2, "Schmelzerei", 2, 0xFF2F7FB0, 150);
+        chain(l, o, 3, bus - 2, "Legierungen", 3, 0xFF8FB8E0, 90);
+        chain(l, o, 6, bus, "Mobfarm", 3, 0xFFE05A5A, 220);
+        chain(l, o, 6, bus - 4, "Spawner", 3, 0xFFF08A6A, 160);
+        chain(l, o, 6, bus - 8, "Loot-Sortierung", 4, 0xFFB04040, 70);
+        chain(l, o, 10, bus, "Labor", 2, 0xFF9C8CF0, 120);
+        chain(l, o, 10, bus - 4, "Teleporter", 4, 0xFFC9A0F0, 300).configure("Teleporter", 4, 0xFFC9A0F0, false, 0, 0);
+        chain(l, o, 14, bus, "ME-System", 0, 0xFF4FD6C2, 240);
+        chain(l, o, 14, bus - 4, "Autocrafting", 1, 0xFF3FB0A0, 200);
+        chain(l, o, 18, bus, "Beleuchtung", 0, 0xFF8BD64F, 40);
+        chain(l, o, 22, bus, "Gewächshaus", 2, 0xFFD6C03F, 260).setControl(new ScheduleRule(ScheduleRule.Mode.ALWAYS, 0, 0, false), 180);
+        ((ControllerBlockEntity) l.getBlockEntity(ctrl)).configure(false, new int[]{0, 5, 10, 15, 25}, 5, "Fabrik");
+    }
+
+    /** Partition at z0-1 going north, three cables, a consumer below the middle one. */
+    private static PartitionBlockEntity chain(ServerLevel l, BlockPos o, int x, int z0, String name, int prio, int color, int rate) {
+        PartitionBlockEntity p = part(l, o.offset(x, 0, z0 - 1), Direction.Axis.Z, name, prio, color);
+        for (int z = z0 - 2; z >= z0 - 4; z--) set(l, o.offset(x, 0, z), "powah:energy_cable_basic");
+        hidden(l, o.offset(x, -1, z0 - 3), TestBlocks.CONSUMER.get(), rate, 0.5f);
+        return p;
+    }
+
+    /** Partition branching east from the cable at (x, z), one cable with a consumer. */
+    private static void side(ServerLevel l, BlockPos o, int x, int z, String name, int prio, int color, int rate) {
+        part(l, o.offset(x + 1, 0, z), Direction.Axis.X, name, prio, color);
+        set(l, o.offset(x + 2, 0, z), "cyclic:energy_pipe");
+        hidden(l, o.offset(x + 2, -1, z), TestBlocks.CONSUMER.get(), rate, 0.4f);
+    }
+
+    /** Displays of every size side by side, facing south at z = -13. */
+    private static void sizeWall(ServerLevel l, BlockPos o) {
+        int z = -12;
+        for (int x = -1; x <= 19; x++) for (int y = 0; y <= 6; y++) l.setBlock(o.offset(x, y, z - 1), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), 2);
+        BlockState d = ModRegistry.GRID_DISPLAY.get().defaultBlockState().setValue(GridDisplayBlock.FACING, Direction.SOUTH);
+        sizeBig = wall(l, o, d, 0, 0, 3, 3, z, DisplayView.BIG_VALUE, monitor);
+        sizeRuntime = wall(l, o, d, 0, 0, 1, 1, z, DisplayView.RUNTIME, monitor);
+        sizeTrend = wall(l, o, d, 2, 3, 3, 3, z, DisplayView.VALUE_TREND, monitor);
+        sizeBalance = wall(l, o, d, 2, 3, 1, 1, z, DisplayView.BALANCE, monitor);
+        sizeStatus = wall(l, o, d, 5, 5, 2, 3, z, DisplayView.STATUS_BOARD, monitor);
+        sizeDash = wall(l, o, d, 7, 9, 2, 3, z, DisplayView.DASHBOARD, monitor);
+        sizeMap = wall(l, o, d, 11, 18, 1, 4, z, DisplayView.MAP, bigMonitor);
+        wall(l, o, d, 5, 5, 0, 0, z, DisplayView.TANK, monitor);
+        wall(l, o, d, 7, 9, 0, 0, z, DisplayView.ALERTS, monitor);
+        wall(l, o, d, 2, 3, 5, 5, z, DisplayView.DEVICES, monitor);
+        wall(l, o, d, 7, 9, 5, 5, z, DisplayView.TOP_CONSUMERS, monitor);
     }
 }

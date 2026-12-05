@@ -1,5 +1,6 @@
 package dev.gridwatch.client;
 
+import dev.gridwatch.client.view.MapPanel;
 import dev.gridwatch.data.DeviceStat;
 import dev.gridwatch.data.GridSnapshot;
 import dev.gridwatch.data.SegmentStat;
@@ -12,14 +13,39 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
-import java.util.ArrayList;
-import java.util.List;
 
 public class MonitorScreen extends BaseGridScreen {
+    public MapPanel mapPanel() {
+        return map;
+    }
+
     protected static final String[] TABS = {"gridwatch.tab.overview", "gridwatch.tab.map", "gridwatch.tab.subnets", "gridwatch.tab.graphs", "gridwatch.tab.devices"};
     protected static final int OVERVIEW = 0, MAP = 1, SUBNETS = 2, GRAPHS = 3, DEVICES = 4;
 
-    private List<GridViews.MapNode> mapNodes = new ArrayList<>();
+    private long focusBeforeMap = Long.MIN_VALUE;
+    private final MapPanel map = new MapPanel(new MapPanel.Listener() {
+        @Override
+        public void select(long id) {
+            if (id == Long.MIN_VALUE) {
+                if (focusBeforeMap != Long.MIN_VALUE) focus = focusBeforeMap;
+                focusBeforeMap = Long.MIN_VALUE;
+            } else {
+                if (focusBeforeMap == Long.MIN_VALUE) focusBeforeMap = focus;
+                focus = id;
+            }
+            subscribe();
+        }
+
+        @Override
+        public void focus(long id) {
+            focusBeforeMap = Long.MIN_VALUE;
+            map.clearSelection();
+            focus = id;
+            tab = OVERVIEW;
+            rebuildWidgets();
+            subscribe();
+        }
+    });
     private boolean rankByProduction;
     private int graphKind;
     private int scroll;
@@ -70,6 +96,10 @@ public class MonitorScreen extends BaseGridScreen {
                 rebuildWidgets();
             }).bounds(bx, by, 88, 16).build());
         }
+        if (tab == MAP) {
+            bx -= 74;
+            addRenderableWidget(Button.builder(Component.translatable("gridwatch.map.fit"), b -> map.fit()).bounds(bx, by, 70, 16).build());
+        }
         if (focus != 0 && tab <= DEVICES && tab != MAP) {
             bx -= 74;
             addRenderableWidget(Button.builder(Component.translatable("gridwatch.button.whole_grid"), b -> {
@@ -97,8 +127,7 @@ public class MonitorScreen extends BaseGridScreen {
                 GridViews.overview(c, snap, seg, x, y + 26, cw, ch - 26, 1f);
             }
             case MAP -> {
-                mapNodes = GridViews.map(c, snap, x, y, cw, ch, 1f, focus, hoverNode(mx, my), time);
-                c.text(GridViews.t("gridwatch.map.hint"), x + 4, y + ch - 10, Theme.MUTED, 0.75f);
+                map.render(c, snap, x, y, cw, ch, mx, my, time);
             }
             case SUBNETS -> {
                 float listW = cw * 0.52f;
@@ -136,7 +165,8 @@ public class MonitorScreen extends BaseGridScreen {
     private void footer(GuiCanvas c, GridSnapshot snap) {
         String text = GridViews.t("gridwatch.footer", snap.totalNodes, snap.segments.size());
         if (snap.truncated) text += " · " + GridViews.t("gridwatch.warning.truncated");
-        c.text(text, left + 8, top + h - 17, Theme.MUTED, 0.75f);
+        if (tab == MAP) text += " · " + GridViews.t("gridwatch.map.hint");
+        c.text(c.fit(text, w - 100, 0.75f), left + 8, top + h - 17, Theme.MUTED, 0.75f);
         if (!snap.warnings.isEmpty()) {
             String[] parts = snap.warnings.get(0).split("\\|");
             String warn = parts.length > 1 ? GridViews.t(parts[0], parts[1]) : GridViews.t(parts[0]);
@@ -183,14 +213,8 @@ public class MonitorScreen extends BaseGridScreen {
         if (tab == DEVICES && pendingTooltip != null) tooltipBox(c, pendingTooltip, mx + 8, my + 4);
         if (tab == MAP) {
             GridSnapshot snap = snapshot();
-            long id = hoverNode(mx, my);
-            if (snap != null && id != Long.MIN_VALUE) {
-                SegmentStat s = snap.segment(id);
-                tooltipBox(c, new String[]{GridViews.name(s),
-                        GridViews.t("gridwatch.stat.production") + ": " + Units.rate(s.subProduction),
-                        GridViews.t("gridwatch.stat.consumption") + ": " + Units.rate(s.subConsumption),
-                        s.isRoot() ? GridViews.stateLabel(s) : GridViews.t("gridwatch.priority.short", s.priority) + " · " + GridViews.stateLabel(s)}, mx + 8, my + 4);
-            }
+            String[] tip = snap == null || snap.root() == null ? null : map.tooltip(snap, mx, my);
+            if (tip != null) tooltipBox(c, tip, Math.min(mx + 8, left + w - 4 - tooltipWidth(c, tip)), my + 4);
         }
     }
 
@@ -210,28 +234,12 @@ public class MonitorScreen extends BaseGridScreen {
         };
     }
 
-    private long hoverNode(double mx, double my) {
-        for (GridViews.MapNode n : mapNodes) {
-            if (Math.hypot(mx - n.x(), my - n.y()) <= n.r() + 2) return n.id();
-        }
-        return Long.MIN_VALUE;
-    }
-
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (super.mouseClicked(mx, my, button)) return true;
         GridSnapshot snap = snapshot();
         if (snap == null) return false;
-        if (tab == MAP) {
-            long id = hoverNode(mx, my);
-            if (id != Long.MIN_VALUE) {
-                focus = id;
-                tab = OVERVIEW;
-                rebuildWidgets();
-                subscribe();
-                return true;
-            }
-        }
+        if (tab == MAP && map.mouseClicked(mx, my, button)) return true;
         if (tab == SUBNETS && mx < left + 8 + (w - 16) * 0.52f && my > contentTop()) {
             SegmentStat s = GridViews.rankingAt(snap, contentTop(), (float) my, 1f, rankByProduction);
             if (s != null) {
@@ -245,7 +253,20 @@ public class MonitorScreen extends BaseGridScreen {
     }
 
     @Override
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (tab == MAP && map.mouseDragged(mx, my, button, dx, dy)) return true;
+        return super.mouseDragged(mx, my, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int button) {
+        if (tab == MAP && map.mouseReleased(mx, my, button)) return true;
+        return super.mouseReleased(mx, my, button);
+    }
+
+    @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        if (tab == MAP && map.mouseScrolled(mx, my, sy)) return true;
         if (tab == DEVICES) {
             scroll -= (int) Math.signum(sy) * 3;
             return true;
