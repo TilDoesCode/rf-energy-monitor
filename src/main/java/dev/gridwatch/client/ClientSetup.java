@@ -38,6 +38,11 @@ public final class ClientSetup {
         }
 
         @SubscribeEvent
+        public static void renderLevel(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
+            BypassHighlighter.render(event);
+        }
+
+        @SubscribeEvent
         public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
             ClientData.clear();
         }

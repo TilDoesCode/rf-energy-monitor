@@ -51,6 +51,7 @@ public final class GridInstance {
     private boolean balanceMode;
     private boolean controllerEnabled;
     private boolean forceRescan;
+    private boolean controlDirty;
     public int samples, scans;
 
     GridInstance(MinecraftServer server, GlobalPos anchor, long now) {
@@ -84,6 +85,15 @@ public final class GridInstance {
         forceRescan = true;
     }
 
+    void markControlDirty() {
+        controlDirty = true;
+    }
+
+    /** Monitors and controllers give the grid a defined main network; without them every partition works on its own. */
+    public boolean isManaged() {
+        return !topo.controllers.isEmpty() || !topo.monitors.isEmpty();
+    }
+
     public boolean contains(GlobalPos pos) {
         return pos.equals(anchor) || topo.contains(pos);
     }
@@ -93,6 +103,7 @@ public final class GridInstance {
             rescan(now);
         }
         if ((now + created) % SAMPLE_TICKS == 0) sample(now);
+        else if (controlDirty) runControl(now);
     }
 
     void rescan(long now) {
@@ -105,11 +116,42 @@ public final class GridInstance {
             Segment prev = old.byId(s.id());
             if (prev != null) s.copyMetrics(prev);
         }
-        for (Segment s : topo.segments) {
-            if (s.partition == null) continue;
-            PartitionBlockEntity pbe = partition(s.partition);
-            if (pbe != null) pbe.setUpstreamFace(s.upstreamFace);
+        if (isManaged()) {
+            for (PartitionLink l : topo.links.values()) {
+                PartitionBlockEntity pbe = partition(l.pos);
+                if (pbe != null && (l.kind == PartitionLink.Kind.FEED || l.kind == PartitionLink.Kind.CROSS)) pbe.setUpstreamFace(l.faceA);
+            }
+            for (Segment s : topo.segments) syncGroup(s, null);
+        } else {
+            for (PartitionLink l : old.links.values()) {
+                PartitionBlockEntity pbe = partition(l.pos);
+                if (pbe != null) pbe.releaseGrid();
+            }
         }
+        runControl(now);
+    }
+
+    /** Makes all parallel feeds of a subnet share one configuration: the given one, else the most recently edited. */
+    private void syncGroup(Segment s, @Nullable GlobalPos preferred) {
+        if (s.feeders.size() < 2) return;
+        PartitionBlockEntity lead = preferred != null ? partition(preferred) : null;
+        if (lead == null) {
+            for (GlobalPos p : s.feeders) {
+                PartitionBlockEntity pbe = partition(p);
+                if (pbe != null && (lead == null || pbe.configStamp() > lead.configStamp())) lead = pbe;
+            }
+        }
+        if (lead == null) return;
+        for (GlobalPos p : s.feeders) {
+            PartitionBlockEntity pbe = partition(p);
+            if (pbe != null && pbe != lead && !pbe.sameConfig(lead)) pbe.copyConfigFrom(lead);
+        }
+    }
+
+    void syncGroupFrom(GlobalPos pos) {
+        PartitionLink l = topo.links.get(pos);
+        if (isManaged() && l != null && l.kind == PartitionLink.Kind.FEED) syncGroup(topo.segments.get(l.segB), pos);
+        controlDirty = true;
     }
 
     private void sample(long now) {
@@ -163,18 +205,23 @@ public final class GridInstance {
                 }
             }
         }
-        for (Segment s : topo.segments) {
-            if (s.partition == null) continue;
-            PartitionBlockEntity pbe = partition(s.partition);
-            if (pbe == null || s.upstreamFace == null) continue;
-            long down = pbe.passedFrom(s.upstreamFace), up = pbe.passedFrom(s.upstreamFace.getOpposite());
-            long[] base = partitionBase.get(s.partition);
-            if (base != null && down >= base[0] && up >= base[1]) {
-                s.flowIn = (down - base[0]) / (double) SAMPLE_TICKS;
-                s.flowOut = (up - base[1]) / (double) SAMPLE_TICKS;
+        for (PartitionLink l : topo.links.values()) {
+            if (l.faceA == null || l.segA == l.segB) continue;
+            PartitionBlockEntity pbe = partition(l.pos);
+            if (pbe == null) continue;
+            long towardB = pbe.passedFrom(l.faceA), towardA = pbe.passedFrom(l.faceA.getOpposite());
+            long[] base = partitionBase.get(l.pos);
+            if (base != null && towardB >= base[0] && towardA >= base[1]) {
+                double toB = (towardB - base[0]) / (double) SAMPLE_TICKS, toA = (towardA - base[1]) / (double) SAMPLE_TICKS;
+                Segment a = topo.segments.get(l.segA), b = topo.segments.get(l.segB);
+                b.flowIn += toB;
+                a.flowOut += toB;
+                a.flowIn += toA;
+                b.flowOut += toA;
             }
-            partitionBase.put(s.partition, new long[]{down, up});
+            partitionBase.put(l.pos, new long[]{towardB, towardA});
         }
+        partitionBase.keySet().retainAll(topo.links.keySet());
         if (!topo.segments.isEmpty()) aggregate(topo.root());
         for (Segment s : topo.segments) {
             SegmentHistory h = histories.computeIfAbsent(s.id(), k -> new SegmentHistory());
@@ -215,25 +262,126 @@ public final class GridInstance {
         if (cbe == null) {
             shedFrom = LoadShedder.NONE_SHED;
             controllerEnabled = false;
-            return;
+        } else {
+            Segment root = topo.root();
+            double fill = root.subFill();
+            balanceMode = Double.isNaN(fill);
+            controllerEnabled = cbe.isSheddingEnabled();
+            shedFrom = cbe.updateShedding(fill, root.subProduction, root.subConsumption);
+            cbe.markControlling(now);
         }
-        Segment root = topo.root();
-        double fill = root.subFill();
-        balanceMode = Double.isNaN(fill);
-        controllerEnabled = cbe.isSheddingEnabled();
-        shedFrom = cbe.updateShedding(fill, root.subProduction, root.subConsumption);
-        cbe.markControlling(now);
+        runControl(now);
+    }
+
+    /**
+     * Decides every subnet's on/off state from its (shared) settings, then opens a partition only if the segments on
+     * both of its sides are on, so a switched-off subnet is cut on every side, including cross links and back-feeding.
+     */
+    private void runControl(long now) {
+        controlDirty = false;
+        if (!isManaged() || topo.segments.isEmpty()) return;
+        ControllerBlockEntity cbe = controller();
+        double fill = topo.root().subFill();
         int realMinute = LocalTime.now().getHour() * 60 + LocalTime.now().getMinute();
-        int controllerRedstone = cbe.getLevel() == null ? 0 : cbe.getLevel().getBestNeighborSignal(cbe.getBlockPos());
+        int controllerRedstone = cbe == null || cbe.getLevel() == null ? 0 : cbe.getLevel().getBestNeighborSignal(cbe.getBlockPos());
         for (Segment s : topo.segments) {
-            if (s.partition == null) continue;
-            PartitionBlockEntity pbe = partition(s.partition);
-            if (pbe == null) continue;
-            long dayTime = pbe.getLevel() == null ? 0 : pbe.getLevel().getDayTime();
-            boolean ruleOk = pbe.rule().evaluate(controllerRedstone, dayTime, realMinute, fill);
-            boolean shed = pbe.priority() >= shedFrom;
-            pbe.applyController(ruleOk, shed, now);
+            s.budget.max = 0;
+            if (s.isRoot() || s.partition == null) {
+                s.on = true;
+                s.state = s.isRoot() ? SegmentStat.ROOT : SegmentStat.ON;
+                continue;
+            }
+            PartitionBlockEntity lead = partition(s.partition);
+            if (lead == null) {
+                s.on = true;
+                s.state = SegmentStat.ON;
+                continue;
+            }
+            int signal = 0;
+            for (GlobalPos p : s.feeders) {
+                PartitionBlockEntity f = partition(p);
+                if (f != null) signal = Math.max(signal, f.redstone());
+            }
+            boolean rsOk = lead.redstoneAllows(signal);
+            long dayTime = lead.getLevel() == null ? 0 : lead.getLevel().getDayTime();
+            boolean ruleOk = cbe == null || lead.rule().evaluate(controllerRedstone, dayTime, realMinute, fill);
+            boolean shed = cbe != null && lead.priority() >= shedFrom;
+            s.on = lead.manualOn() && rsOk && ruleOk && !shed;
+            s.state = !lead.manualOn() ? SegmentStat.MANUAL_OFF : !rsOk ? SegmentStat.REDSTONE_OFF : !ruleOk ? SegmentStat.RULE_OFF
+                    : shed ? SegmentStat.SHED : SegmentStat.ON;
+            if (cbe != null) s.budget.max = lead.maxRate();
         }
+        Map<GlobalPos, Boolean> pass = new HashMap<>();
+        for (PartitionLink l : topo.links.values()) {
+            Segment a = topo.segments.get(l.segA), b = topo.segments.get(l.segB);
+            boolean open = switch (l.kind) {
+                case FEED -> a.on && b.on;
+                case CROSS -> {
+                    PartitionBlockEntity pbe = partition(l.pos);
+                    yield a.on && b.on && pbe != null && pbe.locallyOn();
+                }
+                default -> {
+                    PartitionBlockEntity pbe = partition(l.pos);
+                    yield pbe != null && pbe.locallyOn();
+                }
+            };
+            pass.put(l.pos, open);
+        }
+        markFed(pass);
+        for (Segment s : topo.segments) {
+            if (s.on && !s.isRoot() && s.budget.recentlyHit(now)) s.state = SegmentStat.LIMITED;
+            if (s.on && !s.fed) s.state = SegmentStat.UNFED;
+        }
+        for (PartitionLink l : topo.links.values()) {
+            PartitionBlockEntity pbe = partition(l.pos);
+            if (pbe == null) continue;
+            Segment a = topo.segments.get(l.segA), b = topo.segments.get(l.segB);
+            boolean open = pass.get(l.pos);
+            byte state;
+            int size = 1, index = 0;
+            switch (l.kind) {
+                case FEED -> {
+                    state = !b.on ? b.state : !a.on ? SegmentStat.PEER_OFF : b.state == SegmentStat.UNFED ? SegmentStat.ON : b.state;
+                    size = b.feeders.size();
+                    index = b.feeders.indexOf(l.pos);
+                }
+                case CROSS -> state = !pbe.manualOn() ? SegmentStat.MANUAL_OFF : !pbe.redstoneAllows() ? SegmentStat.REDSTONE_OFF
+                        : !open ? SegmentStat.PEER_OFF : SegmentStat.ON;
+                case BYPASSED -> state = SegmentStat.BYPASSED;
+                default -> state = pbe.locallyOn() ? SegmentStat.ON : SegmentStat.MANUAL_OFF;
+            }
+            Budget ba = a.isRoot() || l.kind == PartitionLink.Kind.BYPASSED ? null : a.budget;
+            Budget bb = l.kind == PartitionLink.Kind.BYPASSED ? null : b.budget;
+            pbe.applyGrid(l, open, state, ba, bb, size, index, segmentName(a), segmentName(b), now);
+        }
+    }
+
+    /** Marks segments that can draw energy from the main network over currently open partitions. */
+    private void markFed(Map<GlobalPos, Boolean> pass) {
+        for (Segment s : topo.segments) s.fed = false;
+        java.util.ArrayDeque<Integer> q = new java.util.ArrayDeque<>();
+        topo.root().fed = true;
+        q.add(topo.root);
+        while (!q.isEmpty()) {
+            int r = q.poll();
+            for (PartitionLink l : topo.links.values()) {
+                if (l.segA == l.segB || !pass.getOrDefault(l.pos, false) || (l.segA != r && l.segB != r)) continue;
+                Segment o = topo.segments.get(l.segA == r ? l.segB : l.segA);
+                if (!o.fed) {
+                    o.fed = true;
+                    q.add(o.index);
+                }
+            }
+        }
+    }
+
+    public String segmentName(Segment s) {
+        if (s.isRoot()) {
+            ControllerBlockEntity c = controller();
+            return c != null ? c.gridName() : "";
+        }
+        PartitionBlockEntity pbe = s.partition == null ? null : partition(s.partition);
+        return pbe == null ? "" : pbe.name().isEmpty() ? "@" + s.partition.pos().toShortString() : pbe.name();
     }
 
     @Nullable
@@ -338,6 +486,16 @@ public final class GridInstance {
         st.subCapacity = s.subCapacity;
         st.subProduction = (float) s.subProduction;
         st.subConsumption = (float) s.subConsumption;
+        st.feeders = s.feeders.size();
+        st.bypassed = s.bypassed.size();
+        st.fed = s.fed;
+        for (GlobalPos p : s.crossLinks) {
+            PartitionLink l = topo.links.get(p);
+            if (l == null) continue;
+            int other = l.segA == s.index ? l.segB : l.segA;
+            st.crossIds.add(topo.segments.get(other).id());
+            st.crossOpen.add(partition(p) != null && partition(p).isPassing());
+        }
         if (s.partition != null) {
             st.partitionPos = s.partition.pos();
             PartitionBlockEntity pbe = partition(s.partition);
@@ -345,7 +503,7 @@ public final class GridInstance {
                 st.name = pbe.name();
                 st.priority = pbe.priority();
                 st.color = pbe.color();
-                st.state = pbe.stateCode();
+                st.state = isManaged() ? s.state : pbe.stateCode();
                 st.ruleMode = pbe.rule().mode().ordinal();
                 st.ruleA = pbe.rule().a();
                 st.ruleB = pbe.rule().b();

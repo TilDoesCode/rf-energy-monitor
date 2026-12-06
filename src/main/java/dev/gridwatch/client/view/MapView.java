@@ -91,6 +91,7 @@ public final class MapView {
         float maxFlow = 1;
         for (SegmentStat s : snap.segments) if (!s.isRoot()) maxFlow = Math.max(maxFlow, Math.max(s.flowIn, s.flowOut));
         for (MapLayout.Trace tr : layout.traces) trace(t, snap.segment(tr.child()), tr, maxFlow, time, o);
+        crossLinks(t, snap, layout);
         for (SegmentStat s : snap.segments) {
             MapLayout.Rect r = layout.rects.get(s.id);
             if (r == null) continue;
@@ -150,6 +151,37 @@ public final class MapView {
         }
     }
 
+    /** Dashed links between subnets that are connected by an extra partition besides their tree feed. */
+    private static void crossLinks(Canvas c, GridSnapshot snap, MapLayout l) {
+        for (SegmentStat s : snap.segments) {
+            MapLayout.Rect a = l.rects.get(s.id);
+            for (int i = 0; i < s.crossIds.size(); i++) {
+                long other = s.crossIds.get(i);
+                MapLayout.Rect b = l.rects.get(other);
+                if (a == null || b == null || other < s.id) continue;
+                boolean open = s.crossOpen.get(i);
+                float ax, ay, bx, by;
+                if (Math.abs(a.cx() - b.cx()) > (a.w() + b.w()) / 2) {
+                    boolean right = b.cx() > a.cx();
+                    ax = right ? a.x() + a.w() : a.x();
+                    bx = right ? b.x() : b.x() + b.w();
+                    ay = a.cy();
+                    by = b.cy();
+                } else {
+                    boolean down = b.cy() > a.cy();
+                    ax = a.x() + a.w() * 0.8f;
+                    bx = b.x() + b.w() * 0.8f;
+                    ay = down ? a.y() + a.h() : a.y();
+                    by = down ? b.y() : b.y() + b.h();
+                }
+                int col = Theme.alpha(open ? Theme.WARN : Theme.OFF, open ? 0xD0 : 0x80);
+                Widgets.dashed(c, ax, ay, bx, by, 1.1f, 2.2f, col, Canvas.L_FILL);
+                c.disc(ax, ay, 1.4f, col, Canvas.L_MARK);
+                c.disc(bx, by, 1.4f, col, Canvas.L_MARK);
+            }
+        }
+    }
+
     private static float[] along(float[] p, float d) {
         for (int i = 0; i + 3 < p.length; i += 2) {
             float seg = (float) Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]);
@@ -205,6 +237,12 @@ public final class MapView {
                 storageBar(c, x + 5, y + h - 9, w - 10, 3, fill, 0, false);
             }
         }
+        if (s.bypassed > 0) {
+            String b = "⚠ " + GridViews.t("gridwatch.map.bypassed", s.bypassed);
+            float sc = v == Variant.FULL ? 0.6f : 0.5f;
+            float bw = c.textWidth(b, sc) + 6 * sc;
+            Widgets.pill(c, b, x + w / 2 - bw / 2, y - 13 * sc - 4, sc, Theme.OFF);
+        }
     }
 
     private static void valueWithUnit(Canvas c, String value, String unit, float cx, float y, float scale, int color) {
@@ -245,7 +283,9 @@ public final class MapView {
                 c.text(badge, x + w - bw - 0.5f, y + 4.5f, Theme.MUTED, 0.667f);
                 Widgets.Fitted n = Widgets.fitName(c, GridViews.name(s), w - 12 - bw - 3, 0.8f, 0.58f);
                 c.text(n.text(), x + 7, y + 4 + (0.8f - n.scale()) * 4, nameCol, n.scale());
-                Widgets.pill(c, GridViews.stateLabel(s), x + 7, y + 16.5f, 0.667f, GridViews.stateColor(s));
+                float pw = Widgets.pill(c, GridViews.stateLabel(s), x + 7, y + 16.5f, 0.667f, GridViews.stateColor(s));
+                if (s.bypassed > 0) Widgets.pill(c, GridViews.t("gridwatch.map.bypassed", s.bypassed), x + 9 + pw, y + 16.5f, 0.5f, Theme.OFF);
+                else if (s.feeders > 1) Widgets.pill(c, GridViews.t("gridwatch.map.feeds", s.feeders), x + 9 + pw, y + 16.5f, 0.5f, Theme.ACCENT);
                 float vs = Math.min(0.95f, (w * 0.5f) / Math.max(1, c.textWidth(netText + " FE/t", 1)));
                 float unitW = c.textWidth(" FE/t", vs * 0.6f);
                 c.textRight(" FE/t", x + w - 5, y + 15 + 8 * vs - 8 * vs * 0.6f, Theme.MUTED, vs * 0.6f);
@@ -274,7 +314,7 @@ public final class MapView {
                 float vs = Math.min(0.8f, (w * 0.62f) / Math.max(1, c.textWidth(netText + " FE/t", 1)));
                 c.text(netText, x + 6, y + 14, netCol, vs);
                 c.text(" FE/t", x + 6 + c.textWidth(netText, vs), y + 14 + 8 * vs * 0.4f, Theme.MUTED, vs * 0.6f);
-                c.textRight("P" + s.priority, x + w - 3, y + 15, Theme.MUTED, 0.667f);
+                c.textRight("P" + s.priority + (s.feeders > 1 ? " ×" + s.feeders : ""), x + w - 3, y + 15, s.bypassed > 0 ? Theme.OFF : Theme.MUTED, 0.667f);
             }
             case TINY -> {
                 Widgets.lamp(c, x + 6, y + h / 2, 3f, off ? GridViews.stateColor(s) : s.color, false);

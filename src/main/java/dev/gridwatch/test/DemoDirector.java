@@ -118,6 +118,10 @@ public final class DemoDirector {
     private static void planSteps(Minecraft mc) {
         steps.clear();
         BaseGridScreen.suppressHover = true;
+        if (Boolean.getBoolean("gridwatch.demo.multiroute")) {
+            planMultiRoute(mc);
+            return;
+        }
         act(() -> mc.options.hideGui = true);
         tp(9.5, 1.2, -1.5, 0, 8);
         shot("01_display_wall");
@@ -277,6 +281,38 @@ public final class DemoDirector {
             mc.options.save();
             mc.stop();
         });
+    }
+
+    /** Shots for parallel feeds, couplings and bypassed partitions. */
+    private static void planMultiRoute(Minecraft mc) {
+        wait(200);
+        tp(1.5, 1, 3.5, 180, 20);
+        screen(() -> new MonitorScreen(DemoBuilder.monitor));
+        act(() -> current().selectTab(1));
+        wait(40);
+        shot("70_map_multiroute");
+        act(() -> selectOnMap(DemoBuilder.monitor, "Mobfarm"));
+        wait(40);
+        shot("71_map_multiroute_detail");
+        screen(() -> new PartitionScreen(DemoBuilder.feed2));
+        shot("72_partition_feed_group");
+        screen(() -> new PartitionScreen(DemoBuilder.coupling));
+        shot("73_partition_coupling");
+        screen(() -> new PartitionScreen(DemoBuilder.bypassed));
+        shot("74_partition_bypassed");
+        act(() -> mc.setScreen(null));
+        act(() -> {
+            ItemStack analyzer = new ItemStack(ModRegistry.GRID_ANALYZER.get());
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> server.getPlayerList().getPlayers().get(0).setItemInHand(InteractionHand.MAIN_HAND, analyzer));
+        });
+        tp(5.5, 0.1, 4.5, -135, 15);
+        wait(60);
+        shot("75_analyzer_bypass");
+        tp(16.5, 0.1, 0.8, -163, 18);
+        wait(60);
+        shot("76_analyzer_coupling");
+        steps.add(mc::stop);
     }
 
     private static BaseGridScreen current() {

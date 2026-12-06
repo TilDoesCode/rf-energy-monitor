@@ -13,6 +13,8 @@ public final class DeviceNode {
     public final Direction side;
     public Role role;
     public int segment;
+    /** Another segment this terminal is also connected to, or -1 (producers/consumers do not join segments). */
+    public int alsoIn = -1;
     public boolean canReceive, canExtract;
 
     // flow bookkeeping (carried over between rescans)

@@ -168,9 +168,9 @@ public class MonitorScreen extends BaseGridScreen {
         if (tab == MAP) text += " · " + GridViews.t("gridwatch.map.hint");
         c.text(c.fit(text, w - 100, 0.75f), left + 8, top + h - 17, Theme.MUTED, 0.75f);
         if (!snap.warnings.isEmpty()) {
-            String[] parts = snap.warnings.get(0).split("\\|");
-            String warn = parts.length > 1 ? GridViews.t(parts[0], parts[1]) : GridViews.t(parts[0]);
-            c.text(c.fit("⚠ " + warn, w * 0.45f, 0.75f), left + 8, top + h - 8, Theme.WARN, 0.75f);
+            String warn = GridViews.warning(snap.warnings.get(0)) + (snap.warnings.size() > 1 ? "  (+" + (snap.warnings.size() - 1) + ")" : "");
+            boolean severe = snap.warnings.get(0).startsWith("gridwatch.warning.bypassed");
+            c.text(c.fit("⚠ " + warn, w - 130, 0.75f), left + 8, top + h - 8, severe ? Theme.OFF : Theme.WARN, 0.75f);
         }
     }
 

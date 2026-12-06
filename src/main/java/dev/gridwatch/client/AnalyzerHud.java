@@ -59,11 +59,18 @@ public final class AnalyzerHud {
         if (info.in() > 0 || info.out() > 0) lines.add(new String[]{"▼ " + Units.rate(info.in()) + "   ▲ " + Units.rate(info.out()), hex(Theme.FLOW)});
         if (info.inGrid()) {
             String seg = info.root() ? (info.segment().isEmpty() ? GridViews.t("gridwatch.segment.root") : info.segment()) : info.segment();
-            lines.add(new String[]{GridViews.t("gridwatch.analyzer.part_of", seg), hex(info.root() ? Theme.ACCENT : info.color())});
-            if (!info.root()) {
-                SegmentStat fake = new SegmentStat();
-                fake.state = (byte) info.state();
-                lines.add(new String[]{GridViews.t("gridwatch.priority.short", info.priority()) + " · " + GridViews.stateLabel(fake), hex(GridViews.stateColor(fake))});
+            SegmentStat fake = new SegmentStat();
+            fake.state = (byte) info.state();
+            if (info.priority() < 0) {
+                lines.add(new String[]{GridViews.t("gridwatch.partition.status") + ": " + GridViews.stateLabel(fake), hex(GridViews.stateColor(fake))});
+            } else {
+                lines.add(new String[]{GridViews.t("gridwatch.analyzer.part_of", seg), hex(info.root() ? Theme.ACCENT : info.color())});
+                if (!info.root()) lines.add(new String[]{GridViews.t("gridwatch.priority.short", info.priority()) + " · " + GridViews.stateLabel(fake), hex(GridViews.stateColor(fake))});
+            }
+            for (String note : info.notes()) {
+                String[] parts = note.split("\\|");
+                Object[] args = java.util.Arrays.copyOfRange(parts, 1, parts.length);
+                lines.add(new String[]{GridViews.t(parts[0], args), hex(noteColor(parts[0]))});
             }
             lines.add(new String[]{GridViews.t("gridwatch.analyzer.grid_size", info.devices(), info.subnets()), hex(Theme.MUTED)});
         }
@@ -75,6 +82,13 @@ public final class AnalyzerHud {
         c.rect(x, y, x + w + 12, y + lines.size() * 10 + 6, 0xD00C1015, Canvas.L_BG);
         c.rect(x, y, x + 2, y + lines.size() * 10 + 6, info.inGrid() && !info.root() ? info.color() : Theme.ACCENT, Canvas.L_FILL);
         for (int i = 0; i < lines.size(); i++) c.text(lines.get(i)[0], x + 7, y + 4 + i * 10, Integer.parseUnsignedInt(lines.get(i)[1], 16), 1f);
+    }
+
+    private static int noteColor(String key) {
+        if (key.endsWith("bypassed") || key.endsWith("on_bypass")) return Theme.OFF;
+        if (key.endsWith("cross") || key.endsWith("unfed")) return Theme.WARN;
+        if (key.endsWith("feed_group")) return Theme.ACCENT;
+        return Theme.MUTED;
     }
 
     private static String hex(int c) {

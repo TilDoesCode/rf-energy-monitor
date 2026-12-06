@@ -136,7 +136,13 @@ public final class Payloads {
 
     public record AnalyzerInfo(BlockPos pos, boolean energy, String blockId, int role, int stored, int capacity, float in, float out,
                                boolean inGrid, boolean root, String segment, int color, int priority, int state, int channel,
-                               int devices, int subnets) implements CustomPacketPayload {
+                               int devices, int subnets, java.util.List<String> notes, java.util.List<BlockPos> path) implements CustomPacketPayload {
+        public AnalyzerInfo(BlockPos pos, boolean energy, String blockId, int role, int stored, int capacity, float in, float out,
+                            boolean inGrid, boolean root, String segment, int color, int priority, int state, int channel, int devices, int subnets) {
+            this(pos, energy, blockId, role, stored, capacity, in, out, inGrid, root, segment, color, priority, state, channel, devices, subnets,
+                    java.util.List.of(), java.util.List.of());
+        }
+
         public static final Type<AnalyzerInfo> TYPE = typeOf("analyzer_info");
         public static final StreamCodec<RegistryFriendlyByteBuf, AnalyzerInfo> CODEC = StreamCodec.of(
                 (b, p) -> {
@@ -157,10 +163,28 @@ public final class Payloads {
                     b.writeVarInt(p.channel);
                     b.writeVarInt(p.devices);
                     b.writeVarInt(p.subnets);
+                    b.writeVarInt(p.notes.size());
+                    for (String n : p.notes) b.writeUtf(n, 256);
+                    b.writeVarInt(Math.min(p.path.size(), 512));
+                    for (int i = 0; i < Math.min(p.path.size(), 512); i++) b.writeBlockPos(p.path.get(i));
                 },
                 b -> new AnalyzerInfo(b.readBlockPos(), b.readBoolean(), b.readUtf(), b.readByte(), b.readVarInt(), b.readVarInt(),
                         b.readFloat(), b.readFloat(), b.readBoolean(), b.readBoolean(), b.readUtf(64), b.readInt(), b.readByte(),
-                        b.readByte(), b.readVarInt(), b.readVarInt(), b.readVarInt()));
+                        b.readByte(), b.readVarInt(), b.readVarInt(), b.readVarInt(), readNotes(b), readPath(b)));
+
+        private static java.util.List<String> readNotes(FriendlyByteBuf b) {
+            int n = Math.min(b.readVarInt(), 16);
+            java.util.List<String> out = new java.util.ArrayList<>();
+            for (int i = 0; i < n; i++) out.add(b.readUtf(256));
+            return out;
+        }
+
+        private static java.util.List<BlockPos> readPath(FriendlyByteBuf b) {
+            int n = Math.min(b.readVarInt(), 512);
+            java.util.List<BlockPos> out = new java.util.ArrayList<>();
+            for (int i = 0; i < n; i++) out.add(b.readBlockPos());
+            return out;
+        }
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

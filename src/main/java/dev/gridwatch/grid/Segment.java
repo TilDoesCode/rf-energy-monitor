@@ -17,6 +17,20 @@ public final class Segment {
     public final List<DeviceNode> devices = new ArrayList<>();
     public final List<Integer> children = new ArrayList<>();
     public int depth;
+    /** All partitions between this subnet and its parent (parallel feeds); {@link #partition} is the lowest of them. */
+    public final List<GlobalPos> feeders = new ArrayList<>();
+    /** Partitions linking this subnet to segments other than its parent. */
+    public final List<GlobalPos> crossLinks = new ArrayList<>();
+    /** Partitions inside this segment that are bypassed by a parallel connection. */
+    public final List<GlobalPos> bypassed = new ArrayList<>();
+    /** Devices of other segments that also touch this one (terminals do not conduct). */
+    public int sharedTerminals;
+
+    // control state of the last evaluation
+    public boolean on = true;
+    public boolean fed = true;
+    public byte state;
+    public final Budget budget = new Budget();
 
     // own metrics of the last sample
     public int producers, consumers, storages, cables, others;

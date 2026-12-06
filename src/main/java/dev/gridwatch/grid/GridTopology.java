@@ -11,8 +11,9 @@ import java.util.Map;
 public final class GridTopology {
     public final List<Segment> segments = new ArrayList<>();
     public final Map<GlobalPos, DeviceNode> nodes = new HashMap<>();
-    /** Partition position -> index of the segment it feeds (its child side). */
+    /** Partition position -> index of the segment it belongs to (fed subnet, deeper side of a cross link, or the bypassing segment). */
     public final Map<GlobalPos, Integer> partitions = new HashMap<>();
+    public final Map<GlobalPos, PartitionLink> links = new HashMap<>();
     public final List<GlobalPos> controllers = new ArrayList<>();
     public final List<GlobalPos> monitors = new ArrayList<>();
     public final List<String> warnings = new ArrayList<>();

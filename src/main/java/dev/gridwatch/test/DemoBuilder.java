@@ -24,7 +24,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 
 /** Builds a showcase base with real mod machines for screenshots (dev only, -Dgridwatch.demo=true). */
 public final class DemoBuilder {
-    public static BlockPos monitor, controller, partition, analyzerTarget, wallDisplay;
+    public static BlockPos monitor, controller, partition, analyzerTarget, wallDisplay, feed2, coupling, bypassed;
     public static BlockPos emptyMonitor, bigMonitor, sizeBig, sizeRuntime, sizeTrend, sizeBalance, sizeStatus, sizeDash, sizeMap;
 
     private DemoBuilder() {
@@ -103,6 +103,15 @@ public final class DemoBuilder {
         set(l, o.offset(15, 0, -3), "mekanism:precision_sawmill");
         hidden(l, o.offset(14, -1, -3), TestBlocks.CONSUMER.get(), 260, 0.5f);
 
+        // Second, parallel feed into the mob farm and a coupling mob farm <-> farm
+        feed2 = o.offset(16, 0, -1);
+        l.setBlock(feed2, ModRegistry.NETWORK_PARTITION.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.Z), 3);
+        set(l, o.offset(16, 0, -2), cable);
+        set(l, o.offset(15, 0, -2), cable);
+        set(l, o.offset(16, 0, -3), cable);
+        coupling = o.offset(17, 0, -3);
+        l.setBlock(coupling, ModRegistry.NETWORK_PARTITION.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X), 3);
+
         // Lighting (P0) at the end of the bus
         part(l, o.offset(21, 0, 0), Direction.Axis.X, "Beleuchtung", 0, 0xFF8BD64F);
         for (int x = 22; x <= 24; x++) set(l, o.offset(x, 0, 0), powah);
@@ -112,6 +121,9 @@ public final class DemoBuilder {
         part(l, o.offset(8, 0, 1), Direction.Axis.Z, "Spielerei", 4, 0xFFD6C03F);
         for (int z = 2; z <= 3; z++) set(l, o.offset(8, 0, z), cyc);
         hidden(l, o.offset(8, -1, 3), TestBlocks.CONSUMER.get(), 220, 0.7f);
+        bypassed = o.offset(8, 0, 1);
+        set(l, o.offset(7, 0, 1), cyc);
+        set(l, o.offset(7, 0, 2), cyc);
 
         // Farm (P2) with a time rule
         PartitionBlockEntity farm = part(l, o.offset(18, 0, -1), Direction.Axis.Z, "Farm", 2, 0xFF4FD6C2);

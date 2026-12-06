@@ -38,12 +38,12 @@ public class MixedModGameTests {
         return BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
     }
 
-    private static boolean mods(String... ids) {
+    static boolean mods(String... ids) {
         for (String id : ids) if (!ModList.get().isLoaded(id)) return false;
         return true;
     }
 
-    private static void set(GameTestHelper h, int x, int y, int z, String id) {
+    static void set(GameTestHelper h, int x, int y, int z, String id) {
         Block b = block(id);
         if (b == Blocks.AIR) throw new IllegalStateException("missing block " + id);
         h.setBlock(new BlockPos(x, y, z), b);

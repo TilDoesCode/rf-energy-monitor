@@ -66,6 +66,7 @@ public class PartitionScreen extends BaseGridScreen {
         nameBox.setValue(name == null ? "" : name);
         nameBox.setHint(Component.translatable("gridwatch.partition.name_hint"));
         nameBox.setResponder(s -> name = s);
+        nameBox.setEditable(!crossLink());
         addRenderableWidget(nameBox);
         y += 36;
         for (int p = 0; p <= PartitionBlockEntity.MAX_PRIORITY; p++) {
@@ -75,7 +76,7 @@ public class PartitionScreen extends BaseGridScreen {
                 send();
                 rebuildWidgets();
             }).bounds(x + p * 26, y, 24, 16).build();
-            b.active = p != priority;
+            b.active = p != priority && !crossLink();
             addRenderableWidget(b);
         }
         y += 50;
@@ -90,7 +91,11 @@ public class PartitionScreen extends BaseGridScreen {
             send();
             rebuildWidgets();
         }).bounds(x + bw + 3, y, bw, 16).build());
-        addRenderableWidget(Button.builder(Component.translatable("gridwatch.partition.direction." + direction), b -> {
+        PartitionBlockEntity pe = be();
+        Component dirLabel = crossLink() && direction > 0 && pe != null
+                ? Component.translatable("gridwatch.partition.direction_cross." + direction, pe.peerA(), pe.peerB())
+                : Component.translatable("gridwatch.partition.direction." + direction);
+        addRenderableWidget(Button.builder(dirLabel, b -> {
             direction = (direction + 1) % 3;
             send();
             rebuildWidgets();
@@ -142,10 +147,34 @@ public class PartitionScreen extends BaseGridScreen {
         c.text(status, x + 5 + c.textWidth(GridViews.t("gridwatch.partition.status") + ": ", 0.8f), iy + 5, GridViews.stateColor(fake), 0.8f);
         c.text("↓ " + Units.rate(be.rateDown()) + "   ↑ " + Units.rate(be.rateUp()), x + 5, iy + 16, Theme.FLOW, 0.8f);
         c.text(GridViews.t("gridwatch.partition.redstone_level", be.redstone()), x + 5, iy + 27, Theme.MUTED, 0.75f);
-        String ctrl = be.isControlled() ? GridViews.t("gridwatch.partition.controlled", ruleText(be.rule()))
+        String[] role = roleLine(be);
+        c.text(c.fit(role[0], w - 30, 0.75f), x + 5, iy + 49, (int) Long.parseLong(role[1], 16), 0.75f);
+        String ctrl = crossLink() ? GridViews.t("gridwatch.partition.coupling_rules") : be.isGridControlled() ? GridViews.t("gridwatch.partition.controlled", ruleText(be.rule()))
                 + (be.maxRate() > 0 ? " · " + GridViews.t("gridwatch.limit.short", Units.rate(be.maxRate())) : "")
                 : GridViews.t("gridwatch.partition.uncontrolled");
         c.text(c.fit(ctrl, w - 30, 0.75f), x + 5, iy + 38, Theme.MUTED, 0.75f);
+    }
+
+    /** Text and colour describing the role of the partition in its grid. */
+    static String[] roleLine(PartitionBlockEntity be) {
+        return switch (be.linkKind()) {
+            case FEED -> be.groupSize() > 1
+                    ? new String[]{GridViews.t("gridwatch.partition.role.feed_group", be.groupIndex() + 1, be.groupSize(), be.peerB()), hex(Theme.ACCENT)}
+                    : new String[]{GridViews.t("gridwatch.partition.role.feed", be.peerB()), hex(Theme.MUTED)};
+            case CROSS -> new String[]{GridViews.t("gridwatch.partition.role.cross", be.peerA(), be.peerB()), hex(Theme.WARN)};
+            case BYPASSED -> new String[]{GridViews.t("gridwatch.partition.role.bypassed", be.bypassLength()), hex(Theme.OFF)};
+            case DANGLING -> new String[]{GridViews.t("gridwatch.partition.role.dangling"), hex(Theme.MUTED)};
+            default -> new String[]{GridViews.t("gridwatch.partition.role.standalone"), hex(Theme.MUTED)};
+        };
+    }
+
+    private static String hex(int argb) {
+        return Integer.toHexString(argb);
+    }
+
+    private boolean crossLink() {
+        PartitionBlockEntity be = be();
+        return be != null && be.linkKind() == dev.gridwatch.grid.PartitionLink.Kind.CROSS;
     }
 
     public static String ruleText(ScheduleRule r) {
@@ -161,7 +190,7 @@ public class PartitionScreen extends BaseGridScreen {
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         int x = left + 10, y = contentTop();
-        for (int i = 0; i < PartitionBlockEntity.COLORS.length; i++) {
+        for (int i = 0; i < PartitionBlockEntity.COLORS.length && !crossLink(); i++) {
             float sx = x + i * 18, sy = y + 80;
             if (mx >= sx && mx < sx + 14 && my >= sy && my < sy + 10) {
                 color = PartitionBlockEntity.COLORS[i];

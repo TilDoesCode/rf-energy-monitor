@@ -42,6 +42,18 @@ Dazu die bisherigen Modi Übersicht, Leistungs-/Speichergraph, Subnetz-Karte, Ra
 - **Schleichen + Rechtsklick auf einen FE-Block**: auf den aktuellen Funkkanal legen bzw. entfernen. Alle Blöcke auf einem Kanal zählen als *ein* Netz – so werden Ender-/Flux-/Wireless-Strecken (Flux Plug ↔ Point, Ender Cells, Entangloporter, IE-Drähte …) abgebildet.
 - **Schleichen + Rechtsklick in die Luft**: nächster Kanal (1–32).
 
+## Mehrere Wege, Kopplungen und Umgehungen
+Ein **Subnetz** ist alles, was elektrisch zusammenhängt, wenn man die Partitionen herausnimmt. Kabel, Speicher und Funkverbindungen leiten weiter, reine Erzeuger und Verbraucher nicht. Jede Partition hat genau eine Rolle:
+
+| Rolle | Wann | Verhalten |
+|---|---|---|
+| **Einspeisung** | zwischen einem Subnetz und seinem Eltern-Netz | Mehrere parallele Einspeisungen sind eine **Gruppe**: gemeinsame Einstellungen (Ändern an einer ändert alle, beim Zusammenwachsen gewinnt die zuletzt bearbeitete), Redstone an irgendeiner schaltet das ganze Subnetz, das Limit gilt für die Summe, der Durchfluss wird addiert. |
+| **Kopplung** | zwischen zwei Subnetzen, die schon anders am Netz hängen | Teilt Energie zwischen den beiden (z. B. Überschuss einer Solaranlage), Richtung einstellbar (*nur A → B*, *nur B → A*, beide), eigenes Ein/Aus und Redstone. Offen nur, wenn **beide** Subnetze an sind. Beliebig viele Kopplungen pro Subnetz. |
+| **Überbrückt** | beide Seiten hängen auch ohne die Partition zusammen | Status *Überbrückt* überall sichtbar, Warnung mit Ort des Umwegs; der Analysator markiert den Umweg in der Welt. Die Partition kann nichts schalten, ihre Geräte zählen zum umgebenden Netz. |
+| **Einzelbetrieb** | kein Monitor/Controller im Netz | Jede Partition arbeitet nur mit ihrem eigenen Ein/Aus und Redstone. |
+
+**Grundregel:** Eine Partition leitet nur, wenn die Subnetze auf **beiden** Seiten eingeschaltet sind. Ein abgeschaltetes Subnetz ist damit an allen Seiten getrennt – auch gegen Rückspeisung aus nachgelagerten Netzen mit eigenen Generatoren. Der Baum (Karte, Summen) folgt dem kürzesten Weg zum Hauptnetz; bei Gleichstand gewinnt die zuletzt bearbeitete Partition. Subnetze, die an sind, aber gerade keinen offenen Weg zum Hauptnetz haben, zeigen *Ohne Einspeisung*. Eine Maschine, die zwei Netze berührt, verbindet sie nicht; sie zählt zum Netz näher am Hauptnetz („auch angeschlossen an …“).
+
 ## So funktioniert die Erkennung (generisch, ohne Mod-spezifischen Code)
 1. **Topologie** – Breitensuche über `Capabilities.EnergyStorage.BLOCK`. Jeder Block, der FE anbietet, wird gefunden. Leitungen und Speicher leiten die Suche weiter, Maschinen sind Endpunkte. Energie-Pipes ohne eigene Capability (z. B. Pipez) werden am Namen erkannt.
 2. **Rollen** – aus Capability-Flags, Kapazität, Namen und dem gemessenen Verhalten. Überschreibbar per Datapack-Tags `gridwatch:role/cables|storage|producers|consumers|ignored`.
@@ -54,7 +66,6 @@ Dazu die bisherigen Modi Übersicht, Leistungs-/Speichergraph, Subnetz-Karte, Ra
 - Mekanism-Maschinen und -Würfel, die **ohne Item** gesetzt werden (`/setblock`, Strukturen, Schematics), haben keine Seitenkonfiguration und bieten Energie nur für „keine Seite“ an – Kabel verbinden sich dann nicht. Normal (per Item) platziert bieten sie Energie auf allen Seiten an; der Würfel gibt standardmäßig nur über die Vorderseite ab und nimmt über die übrigen Seiten auf. GridWatch zeigt solche Blöcke trotzdem im Netz an.
 - Powah-Kabel prüfen ihre Nachbarn nur bei Block-Updates. Eine Mekanism-Maschine, die neben ein **bereits liegendes** Powah-Kabel gesetzt wird, bekam im Test keine Energie (ihre Seitenkonfiguration entsteht erst nach dem Block-Update); Kabel danach legen oder ein Nachbar-Update auslösen hilft. GridWatch zählt die Maschine dann zwar zum Netz, ihre Rate bleibt aber 0. Mekanism-Kabel sind nicht betroffen.
 - Quantenverschränkungsgeräte (Entangloporter) desselben Kanals werden nicht automatisch als ein Netz erkannt (ungetestet; ein gemeinsamer Puffer ist über die öffentliche API nicht sichtbar) – dafür die Analysator-Funkkanäle nutzen.
-- Ein Partition-Subnetz kann nur über die Partition versorgt werden. Eine zweite Verbindung daran vorbei wird als Warnung angezeigt.
 - Ferngesteuerte Menüs brauchen einen geladenen Chunk.
 
 ## Bauen & Testen

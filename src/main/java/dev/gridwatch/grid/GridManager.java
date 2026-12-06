@@ -41,6 +41,16 @@ public final class GridManager {
         return null;
     }
 
+    /** Re-evaluates switching of every grid containing the position on its next tick (redstone, settings). */
+    public static void controlChanged(GlobalPos pos) {
+        for (GridInstance i : INSTANCES) if (i.isAlive() && i.contains(pos)) i.markControlDirty();
+    }
+
+    /** A partition's settings were edited: copy them to its parallel feeds and re-evaluate. */
+    public static void partitionEdited(GlobalPos pos) {
+        for (GridInstance i : INSTANCES) if (i.isAlive() && i.contains(pos)) i.syncGroupFrom(pos);
+    }
+
     /** Forces every grid containing the position to rescan on its next tick. */
     public static void invalidate(GlobalPos pos) {
         for (GridInstance i : INSTANCES) if (i.contains(pos)) i.requestRescan();

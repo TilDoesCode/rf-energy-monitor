@@ -5,7 +5,8 @@ import net.minecraft.network.FriendlyByteBuf;
 
 /** Live numbers of one segment; "sub" values include all nested subnets. */
 public final class SegmentStat {
-    public static final byte ON = 0, MANUAL_OFF = 1, RULE_OFF = 2, SHED = 3, ROOT = 4, REDSTONE_OFF = 5, LIMITED = 6;
+    public static final byte ON = 0, MANUAL_OFF = 1, RULE_OFF = 2, SHED = 3, ROOT = 4, REDSTONE_OFF = 5, LIMITED = 6,
+            BYPASSED = 7, PEER_OFF = 8, UNFED = 9;
 
     public long id;
     public long parentId;
@@ -26,6 +27,14 @@ public final class SegmentStat {
     public int redstoneMode;
     public int maxRate;
     public int depth;
+    /** Number of parallel partitions feeding this subnet. */
+    public int feeders;
+    /** Partitions inside this segment that are bypassed. */
+    public int bypassed;
+    /** True when the subnet can currently draw energy from the main network. */
+    public boolean fed = true;
+    public final java.util.List<Long> crossIds = new java.util.ArrayList<>();
+    public final java.util.List<Boolean> crossOpen = new java.util.ArrayList<>();
 
     public boolean isRoot() {
         return partitionPos == null;
@@ -70,6 +79,14 @@ public final class SegmentStat {
         buf.writeByte(redstoneMode);
         buf.writeVarInt(maxRate);
         buf.writeByte(depth);
+        buf.writeVarInt(feeders);
+        buf.writeVarInt(bypassed);
+        buf.writeBoolean(fed);
+        buf.writeVarInt(crossIds.size());
+        for (int i = 0; i < crossIds.size(); i++) {
+            buf.writeLong(crossIds.get(i));
+            buf.writeBoolean(crossOpen.get(i));
+        }
     }
 
     public static SegmentStat read(FriendlyByteBuf buf) {
@@ -107,6 +124,14 @@ public final class SegmentStat {
         s.redstoneMode = buf.readByte();
         s.maxRate = buf.readVarInt();
         s.depth = buf.readByte();
+        s.feeders = buf.readVarInt();
+        s.bypassed = buf.readVarInt();
+        s.fed = buf.readBoolean();
+        int n = Math.min(buf.readVarInt(), 256);
+        for (int i = 0; i < n; i++) {
+            s.crossIds.add(buf.readLong());
+            s.crossOpen.add(buf.readBoolean());
+        }
         return s;
     }
 }

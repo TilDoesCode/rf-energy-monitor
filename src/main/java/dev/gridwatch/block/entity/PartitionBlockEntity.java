@@ -3,6 +3,10 @@ package dev.gridwatch.block.entity;
 import dev.gridwatch.Config;
 import dev.gridwatch.block.NetworkPartitionBlock;
 import dev.gridwatch.data.SegmentStat;
+import dev.gridwatch.grid.Budget;
+import dev.gridwatch.grid.GridManager;
+import dev.gridwatch.grid.PartitionLink;
+import net.minecraft.core.GlobalPos;
 import dev.gridwatch.energy.FlowTracker;
 import dev.gridwatch.logic.ScheduleRule;
 import dev.gridwatch.registry.ModRegistry;
@@ -38,16 +42,19 @@ public class PartitionBlockEntity extends BlockEntity {
     private ScheduleRule rule = ScheduleRule.ALWAYS;
     private int redstoneMode = RS_OFF_WHEN_POWERED;
     private int maxRate;
-    private long budgetTick = -1;
-    private long budgetUsed;
-    private boolean limitHit;
-    private long limitHitTick = -1000;
+    private long configStamp;
     @Nullable
     private Direction upstreamFace;
 
-    private boolean ruleOk = true;
-    private boolean shed;
-    private long lastControl = -10000;
+    private PartitionLink.Kind gridKind = PartitionLink.Kind.STANDALONE;
+    private boolean gridPass = true;
+    private byte gridState = SegmentStat.ON;
+    private long gridTick = -10000;
+    private boolean syncedControlled;
+    private final Budget[] sideBudget = new Budget[6];
+    private int groupSize = 1, groupIndex;
+    private String peerA = "", peerB = "";
+    private int bypassLength;
     private int redstone;
     private final long[] passed = new long[6];
     private final long[] lockUntil = new long[6];
@@ -71,26 +78,130 @@ public class PartitionBlockEntity extends BlockEntity {
     }
 
     public boolean redstoneAllows() {
+        return redstoneAllows(redstone);
+    }
+
+    public boolean redstoneAllows(int signal) {
         return switch (redstoneMode) {
-            case RS_OFF_WHEN_POWERED -> redstone == 0;
-            case RS_ON_WHEN_POWERED -> redstone > 0;
+            case RS_OFF_WHEN_POWERED -> signal == 0;
+            case RS_ON_WHEN_POWERED -> signal > 0;
             default -> true;
         };
     }
 
+    /** Local switch of this block only: manual on/off and its own redstone input. */
+    public boolean locallyOn() {
+        return manualOn && redstoneAllows();
+    }
+
     public boolean isPassing() {
-        boolean controlled = level != null && level.getGameTime() - lastControl < 100;
-        return manualOn && redstoneAllows() && (!controlled || (ruleOk && !shed));
+        if (isGridControlled() && gridKind != PartitionLink.Kind.BYPASSED) return gridPass;
+        return locallyOn();
     }
 
     public byte stateCode() {
+        if (isGridControlled()) return gridState;
         if (!manualOn) return SegmentStat.MANUAL_OFF;
         if (!redstoneAllows()) return SegmentStat.REDSTONE_OFF;
-        boolean controlled = level != null && level.getGameTime() - lastControl < 100;
-        if (controlled && !ruleOk) return SegmentStat.RULE_OFF;
-        if (controlled && shed) return SegmentStat.SHED;
-        if (controlled && maxRate > 0 && level.getGameTime() - limitHitTick < 40) return SegmentStat.LIMITED;
         return SegmentStat.ON;
+    }
+
+    public PartitionLink.Kind linkKind() {
+        return isGridControlled() ? gridKind : PartitionLink.Kind.STANDALONE;
+    }
+
+    public int groupSize() {
+        return groupSize;
+    }
+
+    public int groupIndex() {
+        return groupIndex;
+    }
+
+    public String peerA() {
+        return peerA;
+    }
+
+    public String peerB() {
+        return peerB;
+    }
+
+    public int bypassLength() {
+        return bypassLength;
+    }
+
+    public long configStamp() {
+        return configStamp;
+    }
+
+    /** Called by the grid every evaluation; without it for 100 ticks the partition falls back to standalone mode. */
+    public void applyGrid(PartitionLink link, boolean pass, byte state, @Nullable Budget budgetA, @Nullable Budget budgetB,
+                          int groupSize, int groupIndex, String peerA, String peerB, long now) {
+        boolean changed = gridKind != link.kind || gridPass != pass || gridState != state || this.groupSize != groupSize
+                || this.groupIndex != groupIndex || !this.peerA.equals(peerA) || !this.peerB.equals(peerB) || !isGridControlled()
+                || bypassLength != Math.max(0, link.bypassPath.size() - 2);
+        gridKind = link.kind;
+        gridPass = pass;
+        gridState = state;
+        java.util.Arrays.fill(sideBudget, null);
+        if (link.faceA != null) {
+            sideBudget[link.faceA.ordinal()] = budgetA;
+            sideBudget[link.faceA.getOpposite().ordinal()] = budgetB;
+        }
+        this.groupSize = groupSize;
+        this.groupIndex = groupIndex;
+        this.peerA = peerA;
+        this.peerB = peerB;
+        bypassLength = Math.max(0, link.bypassPath.size() - 2);
+        gridTick = level != null ? level.getGameTime() : now;
+        if (changed) sync();
+    }
+
+    public void releaseGrid() {
+        if (!isGridControlled()) return;
+        gridTick = -10000;
+        gridKind = PartitionLink.Kind.STANDALONE;
+        java.util.Arrays.fill(sideBudget, null);
+        sync();
+    }
+
+    public boolean isGridControlled() {
+        if (level != null && level.isClientSide()) return syncedControlled;
+        return level != null && level.getGameTime() - gridTick < 100;
+    }
+
+    @Nullable
+    private Budget budgetInto(Direction side) {
+        return isGridControlled() ? sideBudget[side.ordinal()] : null;
+    }
+
+    private boolean directionAllows(boolean downward) {
+        if (directionMode == MODE_BOTH || upstreamFace == null) return true;
+        if (linkKind() == PartitionLink.Kind.BYPASSED) return true;
+        return (directionMode == MODE_DOWN) == downward;
+    }
+
+    public boolean sameConfig(PartitionBlockEntity o) {
+        return name.equals(o.name) && priority == o.priority && color == o.color && manualOn == o.manualOn && directionMode == o.directionMode
+                && redstoneMode == o.redstoneMode && rule.equals(o.rule) && maxRate == o.maxRate;
+    }
+
+    /** Takes over the subnet settings of the group leader (parallel feeds share one configuration). */
+    public void copyConfigFrom(PartitionBlockEntity o) {
+        name = o.name;
+        priority = o.priority;
+        color = o.color;
+        manualOn = o.manualOn;
+        directionMode = o.directionMode;
+        redstoneMode = o.redstoneMode;
+        rule = o.rule;
+        maxRate = o.maxRate;
+        configStamp = o.configStamp;
+        sync();
+    }
+
+    private void stamp() {
+        configStamp = level != null ? level.getGameTime() : configStamp + 1;
     }
 
     public void serverTick() {
@@ -102,6 +213,7 @@ public class PartitionBlockEntity extends BlockEntity {
             float rd = (down - lastDown) / 20f, ru = (upward - lastUp) / 20f;
             lastDown = down;
             lastUp = upward;
+            if (isGridControlled() != syncedControlled) sync();
             boolean active = isPassing();
             BlockState s = getBlockState();
             if (s.getValue(NetworkPartitionBlock.ACTIVE) != active) {
@@ -142,27 +254,13 @@ public class PartitionBlockEntity extends BlockEntity {
             if (amount <= 0 || forwarding || level == null || !isPassing()) return 0;
             long now = level.getGameTime();
             if (lockUntil[face.ordinal()] > now) return 0;
-            if (directionMode != MODE_BOTH && upstreamFace != null) {
-                boolean down = face == upstreamFace;
-                if ((directionMode == MODE_DOWN) != down) return 0;
-            }
-            boolean downward = upstreamFace == null ? face.getAxisDirection() == Direction.AxisDirection.NEGATIVE : face == upstreamFace;
-            if (downward && maxRate > 0 && isControlled()) {
-                if (budgetTick != now) {
-                    budgetTick = now;
-                    budgetUsed = 0;
-                }
-                long left = maxRate - budgetUsed;
-                if (left <= 0) {
-                    limitHitTick = now;
-                    return 0;
-                }
-                if (amount > left) {
-                    amount = (int) left;
-                    limitHitTick = now;
-                }
-            }
+            if (!directionAllows(face == upstreamFace)) return 0;
             Direction out = face.getOpposite();
+            Budget budget = budgetInto(out);
+            if (budget != null) {
+                amount = budget.allow(amount, now);
+                if (amount <= 0) return 0;
+            }
             IEnergyStorage t = target(out);
             if (t == null || !t.canReceive()) return 0;
             forwarding = true;
@@ -175,7 +273,7 @@ public class PartitionBlockEntity extends BlockEntity {
                 forwarding = false;
             }
             if (!simulate && r > 0) {
-                if (downward && budgetTick == now) budgetUsed += r;
+                if (budget != null) budget.consume(r, now);
                 passed[face.ordinal()] += r;
                 lockUntil[out.ordinal()] = now + Config.lockoutTicks();
             }
@@ -186,20 +284,12 @@ public class PartitionBlockEntity extends BlockEntity {
         public int extractEnergy(int amount, boolean simulate) {
             if (amount <= 0 || forwarding || level == null || !isPassing()) return 0;
             Direction source = face.getOpposite();
-            boolean downward = upstreamFace == null ? source.getAxisDirection() == Direction.AxisDirection.NEGATIVE : source == upstreamFace;
-            if (directionMode != MODE_BOTH && upstreamFace != null && (directionMode == MODE_DOWN) != downward) return 0;
+            if (!directionAllows(source == upstreamFace)) return 0;
             long now = level.getGameTime();
-            if (downward && maxRate > 0 && isControlled()) {
-                if (budgetTick != now) {
-                    budgetTick = now;
-                    budgetUsed = 0;
-                }
-                long left = maxRate - budgetUsed;
-                if (left <= 0) {
-                    limitHitTick = now;
-                    return 0;
-                }
-                amount = (int) Math.min(amount, left);
+            Budget budget = budgetInto(face);
+            if (budget != null) {
+                amount = budget.allow(amount, now);
+                if (amount <= 0) return 0;
             }
             IEnergyStorage t = target(source);
             if (t == null || !t.canExtract()) return 0;
@@ -213,7 +303,7 @@ public class PartitionBlockEntity extends BlockEntity {
                 forwarding = false;
             }
             if (!simulate && r > 0) {
-                if (downward && budgetTick == now) budgetUsed += r;
+                if (budget != null) budget.consume(r, now);
                 passed[source.ordinal()] += r;
             }
             return r;
@@ -256,19 +346,12 @@ public class PartitionBlockEntity extends BlockEntity {
         return upstreamFace;
     }
 
-    public void applyController(boolean ruleOk, boolean shed, long now) {
-        boolean changed = this.ruleOk != ruleOk || this.shed != shed;
-        this.ruleOk = ruleOk;
-        this.shed = shed;
-        this.lastControl = level != null ? level.getGameTime() : now;
-        if (changed) sync();
-    }
-
     public void updateRedstone() {
         if (level == null) return;
         int r = level.getBestNeighborSignal(worldPosition);
         if (r != redstone) {
             redstone = r;
+            if (level instanceof net.minecraft.server.level.ServerLevel sl) GridManager.controlChanged(GlobalPos.of(sl.dimension(), worldPosition));
             BlockState s = getBlockState();
             if (s.getValue(NetworkPartitionBlock.ACTIVE) != isPassing()) {
                 level.setBlock(worldPosition, s.setValue(NetworkPartitionBlock.ACTIVE, isPassing()), Block.UPDATE_CLIENTS);
@@ -284,13 +367,22 @@ public class PartitionBlockEntity extends BlockEntity {
         this.color = color | 0xFF000000;
         this.manualOn = manualOn;
         this.directionMode = Math.max(0, Math.min(2, directionMode));
+        stamp();
         sync();
+        edited();
+    }
+
+    /** Settings changed by a player or the controller: shared with parallel feeds and applied on the next tick. */
+    private void edited() {
+        if (level instanceof net.minecraft.server.level.ServerLevel sl) GridManager.partitionEdited(GlobalPos.of(sl.dimension(), worldPosition));
     }
 
     public void setControl(ScheduleRule rule, int maxRate) {
         this.rule = rule;
         this.maxRate = Math.max(0, maxRate);
+        stamp();
         sync();
+        edited();
     }
 
     public int redstoneMode() {
@@ -337,10 +429,6 @@ public class PartitionBlockEntity extends BlockEntity {
         return rateUp;
     }
 
-    public boolean isControlled() {
-        return level != null && level.getGameTime() - lastControl < 100;
-    }
-
     private void sync() {
         setChanged();
         if (level != null && !level.isClientSide()) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
@@ -371,6 +459,7 @@ public class PartitionBlockEntity extends BlockEntity {
         if (upstreamFace != null) tag.putInt("up", upstreamFace.ordinal());
         tag.putInt("rsMode", redstoneMode);
         tag.putInt("maxRate", maxRate);
+        tag.putLong("stamp", configStamp);
     }
 
     @Override
@@ -385,14 +474,20 @@ public class PartitionBlockEntity extends BlockEntity {
         upstreamFace = tag.contains("up") ? Direction.from3DDataValue(tag.getInt("up")) : null;
         if (tag.contains("rsMode")) redstoneMode = tag.getInt("rsMode");
         maxRate = tag.getInt("maxRate");
+        configStamp = tag.getLong("stamp");
         if (tag.contains("rs")) {
             redstone = tag.getInt("rs");
-            ruleOk = tag.getBoolean("ruleOk");
-            shed = tag.getBoolean("shed");
             rateDown = tag.getFloat("rd");
             rateUp = tag.getFloat("ru");
-            if (tag.getBoolean("controlled") && level != null) lastControl = level.getGameTime();
-            else lastControl = -10000;
+            gridKind = PartitionLink.Kind.values()[Math.floorMod(tag.getInt("kind"), PartitionLink.Kind.values().length)];
+            gridState = tag.getByte("gstate");
+            gridPass = tag.getBoolean("gpass");
+            groupSize = Math.max(1, tag.getInt("gsize"));
+            groupIndex = tag.getInt("gidx");
+            peerA = tag.getString("peerA");
+            peerB = tag.getString("peerB");
+            bypassLength = tag.getInt("bylen");
+            syncedControlled = tag.getBoolean("controlled");
         }
     }
 
@@ -401,11 +496,18 @@ public class PartitionBlockEntity extends BlockEntity {
         CompoundTag tag = new CompoundTag();
         writeConfig(tag);
         tag.putInt("rs", redstone);
-        tag.putBoolean("ruleOk", ruleOk);
-        tag.putBoolean("shed", shed);
         tag.putFloat("rd", rateDown);
         tag.putFloat("ru", rateUp);
-        tag.putBoolean("controlled", isControlled());
+        syncedControlled = isGridControlled();
+        tag.putBoolean("controlled", syncedControlled);
+        tag.putInt("kind", gridKind.ordinal());
+        tag.putByte("gstate", gridState);
+        tag.putBoolean("gpass", gridPass);
+        tag.putInt("gsize", groupSize);
+        tag.putInt("gidx", groupIndex);
+        tag.putString("peerA", peerA);
+        tag.putString("peerB", peerB);
+        tag.putInt("bylen", bypassLength);
         return tag;
     }
 

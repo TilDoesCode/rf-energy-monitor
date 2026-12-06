@@ -11,6 +11,8 @@ public final class ClientData {
     private static final Map<BlockPos, GridSnapshot> SNAPSHOTS = new HashMap<>();
     public static Payloads.AnalyzerInfo analyzer;
     public static long analyzerTime;
+    public static java.util.List<net.minecraft.core.BlockPos> bypassPath = java.util.List.of();
+    public static long bypassUntil;
 
     private ClientData() {
     }
@@ -26,5 +28,6 @@ public final class ClientData {
     public static void clear() {
         SNAPSHOTS.clear();
         analyzer = null;
+        bypassPath = java.util.List.of();
     }
 }

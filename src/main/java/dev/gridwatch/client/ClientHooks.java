@@ -39,5 +39,9 @@ public final class ClientHooks {
     public static void onAnalyzerInfo(Payloads.AnalyzerInfo p) {
         ClientData.analyzer = p;
         ClientData.analyzerTime = System.currentTimeMillis();
+        if (!p.path().isEmpty()) {
+            ClientData.bypassPath = p.path();
+            ClientData.bypassUntil = System.currentTimeMillis() + 15000;
+        }
     }
 }

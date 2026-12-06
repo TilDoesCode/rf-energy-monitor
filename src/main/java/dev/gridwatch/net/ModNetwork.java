@@ -107,7 +107,9 @@ public final class ModNetwork {
         GlobalPos part = GlobalPos.of(level.dimension(), p.partition());
         if (!grid.topology().partitions.containsKey(part)) return;
         PartitionBlockEntity pbe = grid.partition(part);
-        if (pbe != null) pbe.setControl(new ScheduleRule(ScheduleRule.Mode.byId(p.mode()), p.a(), p.b(), p.invert()), p.maxRate());
+        if (pbe != null) {
+            pbe.setControl(new ScheduleRule(ScheduleRule.Mode.byId(p.mode()), p.a(), p.b(), p.invert()), p.maxRate());
+        }
     }
 
     private static void onControllerConfig(Payloads.ControllerConfig p, IPayloadContext ctx) {
@@ -164,18 +166,57 @@ public final class ModNetwork {
             root = false;
             PartitionBlockEntity pbe = grid.partition(seg.partition);
             if (pbe != null) {
-                segName = pbe.name().isEmpty() ? "@" + seg.partition.pos().toShortString() : pbe.name();
+                segName = grid.segmentName(seg);
                 color = pbe.color();
                 priority = pbe.priority();
-                state = pbe.stateCode();
+                state = grid.isManaged() ? seg.state : pbe.stateCode();
             }
         } else if (grid.controller() != null) {
             segName = grid.controller().gridName();
         }
+        java.util.List<String> notes = new java.util.ArrayList<>();
+        java.util.List<BlockPos> path = new java.util.ArrayList<>();
+        dev.gridwatch.grid.PartitionLink link = grid.topology().links.get(gp);
+        if (partition && level.getBlockEntity(pos) instanceof PartitionBlockEntity self) {
+            if (!grid.isManaged() || link == null) {
+                notes.add("gridwatch.analyzer.standalone");
+            } else {
+                Segment a = grid.topology().segments.get(link.segA), b = grid.topology().segments.get(link.segB);
+                switch (link.kind) {
+                    case FEED -> notes.add(b.feeders.size() > 1
+                            ? "gridwatch.analyzer.feed_group|" + (b.feeders.indexOf(gp) + 1) + "|" + b.feeders.size() + "|" + grid.segmentName(b)
+                            : "gridwatch.analyzer.feed|" + grid.segmentName(b));
+                    case CROSS -> {
+                        notes.add("gridwatch.analyzer.cross|" + grid.segmentName(a) + "|" + grid.segmentName(b));
+                        priority = -1;
+                    }
+                    case BYPASSED -> {
+                        notes.add("gridwatch.analyzer.bypassed|" + Math.max(0, link.bypassPath.size() - 2));
+                        priority = -1;
+                        for (GlobalPos g : link.bypassPath) path.add(g.pos());
+                    }
+                    default -> notes.add("gridwatch.analyzer.standalone");
+                }
+                state = self.stateCode();
+            }
+        }
+        if (node != null && node.alsoIn >= 0) notes.add("gridwatch.analyzer.also_in|" + grid.segmentName(grid.topology().segments.get(node.alsoIn)));
+        if (!partition && path.isEmpty()) {
+            for (dev.gridwatch.grid.PartitionLink l : grid.topology().links.values()) {
+                if (l.kind != dev.gridwatch.grid.PartitionLink.Kind.BYPASSED || !l.bypassPath.contains(gp)) continue;
+                PartitionBlockEntity bp = grid.partition(l.pos);
+                String name = bp == null || bp.name().isEmpty() ? "@" + l.pos.pos().toShortString() : bp.name();
+                notes.add("gridwatch.analyzer.on_bypass|" + name + "|" + l.pos.pos().toShortString());
+                for (GlobalPos g : l.bypassPath) path.add(g.pos());
+                path.add(l.pos.pos());
+                break;
+            }
+        }
+        if (seg != null && grid.isManaged() && seg.on && !seg.fed) notes.add("gridwatch.analyzer.unfed");
         int channel = WirelessLinks.get(level.getServer()).channelOf(gp);
         int stored = cap != null ? cap.getEnergyStored() : 0, capacity = cap != null ? cap.getMaxEnergyStored() : 0;
         if (partition) capacity = 0;
         ctx.reply(new Payloads.AnalyzerInfo(pos, true, id, role, stored, capacity, in, out, seg != null, root, segName, color,
-                priority, state, channel, grid.topology().nodes.size(), grid.topology().segments.size()));
+                priority, state, channel, grid.topology().nodes.size(), grid.topology().segments.size(), notes, path));
     }
 }

@@ -129,8 +129,7 @@ public final class BoardModes {
             }
         }
         for (String wv : snap.warnings) {
-            String[] parts = wv.split("\\|");
-            out.add(new Alert(1, parts.length > 1 ? GridViews.t(parts[0], parts[1]) : GridViews.t(parts[0])));
+            out.add(new Alert(wv.startsWith("gridwatch.warning.bypassed") ? 2 : 1, GridViews.warning(wv)));
         }
         if (snap.truncated) out.add(new Alert(0, GridViews.t("gridwatch.warning.truncated")));
         out.sort((a, b) -> b.severity - a.severity);

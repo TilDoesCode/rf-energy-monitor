@@ -33,14 +33,23 @@ public final class GridViews {
             case SegmentStat.ROOT -> "root";
             case SegmentStat.REDSTONE_OFF -> "redstone_off";
             case SegmentStat.LIMITED -> "limited";
+            case SegmentStat.BYPASSED -> "bypassed";
+            case SegmentStat.PEER_OFF -> "peer_off";
+            case SegmentStat.UNFED -> "unfed";
             default -> "on";
         });
     }
 
+    /** Translates an encoded warning ("key|arg|arg"). */
+    public static String warning(String encoded) {
+        String[] parts = encoded.split("\\|");
+        return t(parts[0], (Object[]) java.util.Arrays.copyOfRange(parts, 1, parts.length));
+    }
+
     public static int stateColor(SegmentStat s) {
         return switch (s.state) {
-            case SegmentStat.MANUAL_OFF, SegmentStat.RULE_OFF, SegmentStat.REDSTONE_OFF -> Theme.OFF;
-            case SegmentStat.SHED -> Theme.WARN;
+            case SegmentStat.MANUAL_OFF, SegmentStat.RULE_OFF, SegmentStat.REDSTONE_OFF, SegmentStat.BYPASSED -> Theme.OFF;
+            case SegmentStat.SHED, SegmentStat.PEER_OFF, SegmentStat.UNFED -> Theme.WARN;
             case SegmentStat.LIMITED -> Theme.ACCENT;
             default -> Theme.PRODUCTION;
         };
