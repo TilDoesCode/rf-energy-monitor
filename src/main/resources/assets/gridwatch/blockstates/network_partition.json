@@ -1,28 +1,117 @@
 {
-  "variants": {
-    "active=false,axis=x": {
-      "model": "gridwatch:block/network_partition_off",
-      "x": 90,
-      "y": 90
+  "multipart": [
+    {
+      "when": {
+        "active": "false",
+        "axis": "x"
+      },
+      "apply": {
+        "model": "gridwatch:block/network_partition_off",
+        "x": 90,
+        "y": 90
+      }
     },
-    "active=false,axis=y": {
-      "model": "gridwatch:block/network_partition_off"
+    {
+      "when": {
+        "active": "false",
+        "axis": "y"
+      },
+      "apply": {
+        "model": "gridwatch:block/network_partition_off"
+      }
     },
-    "active=false,axis=z": {
-      "model": "gridwatch:block/network_partition_off",
-      "x": 90
+    {
+      "when": {
+        "active": "false",
+        "axis": "z"
+      },
+      "apply": {
+        "model": "gridwatch:block/network_partition_off",
+        "x": 90
+      }
     },
-    "active=true,axis=x": {
-      "model": "gridwatch:block/network_partition_on",
-      "x": 90,
-      "y": 90
+    {
+      "when": {
+        "active": "true",
+        "axis": "x"
+      },
+      "apply": {
+        "model": "gridwatch:block/network_partition_on",
+        "x": 90,
+        "y": 90
+      }
     },
-    "active=true,axis=y": {
-      "model": "gridwatch:block/network_partition_on"
+    {
+      "when": {
+        "active": "true",
+        "axis": "y"
+      },
+      "apply": {
+        "model": "gridwatch:block/network_partition_on"
+      }
     },
-    "active=true,axis=z": {
-      "model": "gridwatch:block/network_partition_on",
-      "x": 90
+    {
+      "when": {
+        "active": "true",
+        "axis": "z"
+      },
+      "apply": {
+        "model": "gridwatch:block/network_partition_on",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "north": "true"
+      },
+      "apply": {
+        "model": "gridwatch:block/network_partition_socket"
+      }
+    },
+    {
+      "when": {
+        "east": "true"
+      },
+      "apply": {
+        "model": "gridwatch:block/network_partition_socket",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "south": "true"
+      },
+      "apply": {
+        "model": "gridwatch:block/network_partition_socket",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "west": "true"
+      },
+      "apply": {
+        "model": "gridwatch:block/network_partition_socket",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "up": "true"
+      },
+      "apply": {
+        "model": "gridwatch:block/network_partition_socket",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "down": "true"
+      },
+      "apply": {
+        "model": "gridwatch:block/network_partition_socket",
+        "x": 90
+      }
     }
-  }
+  ]
 }

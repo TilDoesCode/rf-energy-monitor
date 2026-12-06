@@ -24,7 +24,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 
 /** Builds a showcase base with real mod machines for screenshots (dev only, -Dgridwatch.demo=true). */
 public final class DemoBuilder {
-    public static BlockPos monitor, controller, partition, analyzerTarget, wallDisplay, feed2, coupling, bypassed;
+    public static BlockPos monitor, controller, partition, analyzerTarget, wallDisplay, feed2, coupling, bypassed, labor;
     public static BlockPos emptyMonitor, bigMonitor, sizeBig, sizeRuntime, sizeTrend, sizeBalance, sizeStatus, sizeDash, sizeMap;
 
     private DemoBuilder() {
@@ -93,6 +93,7 @@ public final class DemoBuilder {
         hidden(l, o.offset(10, -1, -5), TestBlocks.CONSUMER.get(), 180, 0.4f);
         analyzerTarget = o.offset(10, 0, -4);
         part(l, o.offset(10, 0, -6), Direction.Axis.Z, "Labor", 2, 0xFF9C8CF0);
+        labor = o.offset(10, 0, -6);
         for (int z = -7; z >= -9; z--) set(l, o.offset(10, 0, z), cyc);
         set(l, o.offset(11, 0, -9), "mekanism:basic_energy_cube");
         hidden(l, o.offset(10, -1, -8), TestBlocks.CONSUMER.get(), 90, 0.8f);
@@ -111,6 +112,9 @@ public final class DemoBuilder {
         set(l, o.offset(16, 0, -3), cable);
         coupling = o.offset(17, 0, -3);
         l.setBlock(coupling, ModRegistry.NETWORK_PARTITION.get().defaultBlockState().setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X), 3);
+        l.setBlock(coupling.north(), Blocks.LEVER.defaultBlockState().setValue(net.minecraft.world.level.block.LeverBlock.FACE, net.minecraft.world.level.block.state.properties.AttachFace.WALL)
+                .setValue(HorizontalDirectionalBlock.FACING, Direction.NORTH), 3);
+        l.setBlock(coupling.above(), Blocks.POLISHED_BLACKSTONE_BUTTON.defaultBlockState().setValue(net.minecraft.world.level.block.ButtonBlock.FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR), 3);
 
         // Lighting (P0) at the end of the bus
         part(l, o.offset(21, 0, 0), Direction.Axis.X, "Beleuchtung", 0, 0xFF8BD64F);

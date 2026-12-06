@@ -107,7 +107,10 @@ public abstract class BaseGridScreen extends Screen {
             c.text(label, tx + 5, top + 7, i == tab ? Theme.TEXT : hover ? Theme.ACCENT : Theme.MUTED, ts);
             tx -= 2;
         }
+        GridViews.hoverX = mx;
+        GridViews.hoverY = my;
         renderContent(c, mx, my, pt);
+        GridViews.hoverX = GridViews.hoverY = Float.NaN;
         g.pose().pushPose();
         g.pose().translate(0, 0, 20);
         for (Renderable r : renderables) r.render(g, mx, my, pt);

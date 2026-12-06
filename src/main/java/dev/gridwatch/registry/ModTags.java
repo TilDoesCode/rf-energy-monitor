@@ -13,6 +13,8 @@ public final class ModTags {
     public static final TagKey<Block> PRODUCERS = tag("role/producers");
     public static final TagKey<Block> CONSUMERS = tag("role/consumers");
     public static final TagKey<Block> IGNORED = tag("role/ignored");
+    /** Cables whose capability reports the buffer of their whole cable network (counted once per connected group). */
+    public static final TagKey<Block> SHARED_BUFFER_CABLES = tag("shared_buffer_cables");
 
     private static TagKey<Block> tag(String path) {
         return TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(GridWatch.MODID, path));

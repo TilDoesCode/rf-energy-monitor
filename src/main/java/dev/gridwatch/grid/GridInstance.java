@@ -35,6 +35,8 @@ public final class GridInstance {
         final MetricHistory consumption = new MetricHistory();
         final MetricHistory fill = new MetricHistory();
         final MetricHistory flow = new MetricHistory();
+        final MetricHistory inflow = new MetricHistory();
+        final MetricHistory outflow = new MetricHistory();
         long lastSeen;
     }
 
@@ -116,6 +118,7 @@ public final class GridInstance {
             Segment prev = old.byId(s.id());
             if (prev != null) s.copyMetrics(prev);
         }
+        groupSharedBuffers();
         if (isManaged()) {
             for (PartitionLink l : topo.links.values()) {
                 PartitionBlockEntity pbe = partition(l.pos);
@@ -154,13 +157,43 @@ public final class GridInstance {
         controlDirty = true;
     }
 
+    /** Connected cables of a shared-buffer cable network (same segment) get one group id, so their buffer counts once. */
+    private void groupSharedBuffers() {
+        int next = 0;
+        for (DeviceNode n : topo.nodes.values()) n.bufferGroup = -1;
+        for (DeviceNode start : topo.nodes.values()) {
+            if (start.bufferGroup >= 0 || !sharedBuffer(start)) continue;
+            int id = next++;
+            java.util.ArrayDeque<DeviceNode> q = new java.util.ArrayDeque<>();
+            start.bufferGroup = id;
+            q.add(start);
+            while (!q.isEmpty()) {
+                DeviceNode c = q.poll();
+                for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                    DeviceNode n = topo.nodes.get(GlobalPos.of(c.pos.dimension(), c.pos.pos().relative(d)));
+                    if (n != null && n.bufferGroup < 0 && n.segment == c.segment && sharedBuffer(n)) {
+                        n.bufferGroup = id;
+                        q.add(n);
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean sharedBuffer(DeviceNode n) {
+        return n.role == Role.CABLE && n.block.builtInRegistryHolder().is(dev.gridwatch.registry.ModTags.SHARED_BUFFER_CABLES);
+    }
+
     private void sample(long now) {
         samples++;
         for (Segment s : topo.segments) {
             s.producers = s.consumers = s.storages = s.cables = s.others = 0;
             s.stored = s.capacity = 0;
+            s.storageStored = s.storageCapacity = s.genStored = s.genCapacity = s.cableStored = s.cableCapacity = 0;
             s.production = s.consumption = s.flowIn = s.flowOut = 0;
+            s.exchange.clear();
         }
+        java.util.Set<Integer> countedGroups = new java.util.HashSet<>();
         for (DeviceNode node : topo.nodes.values()) {
             if (node.role == Role.GRIDWATCH) continue;
             Segment seg = topo.segments.get(node.segment);
@@ -188,6 +221,8 @@ public final class GridInstance {
                 case PRODUCER -> {
                     seg.producers++;
                     seg.production += node.rateOut;
+                    seg.genStored += Math.max(0, node.stored);
+                    seg.genCapacity += Math.max(0, node.capacity);
                 }
                 case CONSUMER -> {
                     seg.consumers++;
@@ -195,10 +230,16 @@ public final class GridInstance {
                 }
                 case STORAGE -> {
                     seg.storages++;
-                    seg.stored += Math.max(0, node.stored);
-                    seg.capacity += Math.max(0, node.capacity);
+                    seg.storageStored += Math.max(0, node.stored);
+                    seg.storageCapacity += Math.max(0, node.capacity);
                 }
-                case CABLE -> seg.cables++;
+                case CABLE -> {
+                    seg.cables++;
+                    if (node.bufferGroup < 0 || countedGroups.add(node.bufferGroup)) {
+                        seg.cableStored += Math.max(0, node.stored);
+                        seg.cableCapacity += Math.max(0, node.capacity);
+                    }
+                }
                 default -> {
                     seg.others++;
                     seg.consumption += Math.max(0, node.rateIn - node.rateOut);
@@ -218,22 +259,45 @@ public final class GridInstance {
                 a.flowOut += toB;
                 a.flowIn += toA;
                 b.flowOut += toA;
+                double[] ea = a.exchange.computeIfAbsent(b.index, k -> new double[2]), eb = b.exchange.computeIfAbsent(a.index, k -> new double[2]);
+                ea[0] += toA;
+                ea[1] += toB;
+                eb[0] += toB;
+                eb[1] += toA;
             }
             partitionBase.put(l.pos, new long[]{towardB, towardA});
         }
         partitionBase.keySet().retainAll(topo.links.keySet());
+        for (Segment s : topo.segments) netExchanges(s);
+        for (Segment s : topo.segments) {
+            s.stored = s.storageStored + s.genStored + s.cableStored;
+            s.capacity = s.storageCapacity + s.genCapacity + s.cableCapacity;
+        }
         if (!topo.segments.isEmpty()) aggregate(topo.root());
         for (Segment s : topo.segments) {
             SegmentHistory h = histories.computeIfAbsent(s.id(), k -> new SegmentHistory());
             h.lastSeen = now;
-            h.production.add((float) s.subProduction);
-            h.consumption.add((float) s.subConsumption);
-            double fill = s.subFill();
-            h.fill.add(Double.isNaN(fill) ? -1f : (float) fill);
+            h.production.add((float) s.production);
+            h.consumption.add((float) s.consumption);
+            h.fill.add(s.capacity > 0 ? (float) (s.stored * 100.0 / s.capacity) : -1f);
             h.flow.add((float) (s.flowIn - s.flowOut));
+            h.inflow.add((float) s.flowIn);
+            h.outflow.add((float) s.flowOut);
         }
         histories.values().removeIf(h -> now - h.lastSeen > 72000);
         runController(now);
+    }
+
+    /** Nets the transfers per counterpart, so energy sloshing back and forth over parallel paths is not shown as in- and outflow. */
+    private static void netExchanges(Segment s) {
+        s.flowIn = s.flowOut = 0;
+        for (double[] e : s.exchange.values()) {
+            double net = e[0] - e[1];
+            e[0] = Math.max(0, net);
+            e[1] = Math.max(0, -net);
+            s.flowIn += e[0];
+            s.flowOut += e[1];
+        }
     }
 
     private void aggregate(Segment s) {
@@ -244,6 +308,8 @@ public final class GridInstance {
         s.subCapacity = s.capacity;
         s.subProduction = s.production;
         s.subConsumption = s.consumption;
+        s.subStorageStored = s.storageStored;
+        s.subStorageCapacity = s.storageCapacity;
         for (int c : s.children) {
             Segment ch = topo.segments.get(c);
             aggregate(ch);
@@ -254,6 +320,8 @@ public final class GridInstance {
             s.subCapacity += ch.subCapacity;
             s.subProduction += ch.subProduction;
             s.subConsumption += ch.subConsumption;
+            s.subStorageStored += ch.subStorageStored;
+            s.subStorageCapacity += ch.subStorageCapacity;
         }
     }
 
@@ -264,7 +332,7 @@ public final class GridInstance {
             controllerEnabled = false;
         } else {
             Segment root = topo.root();
-            double fill = root.subFill();
+            double fill = controlFill();
             balanceMode = Double.isNaN(fill);
             controllerEnabled = cbe.isSheddingEnabled();
             shedFrom = cbe.updateShedding(fill, root.subProduction, root.subConsumption);
@@ -281,7 +349,7 @@ public final class GridInstance {
         controlDirty = false;
         if (!isManaged() || topo.segments.isEmpty()) return;
         ControllerBlockEntity cbe = controller();
-        double fill = topo.root().subFill();
+        double fill = controlFill();
         int realMinute = LocalTime.now().getHour() * 60 + LocalTime.now().getMinute();
         int controllerRedstone = cbe == null || cbe.getLevel() == null ? 0 : cbe.getLevel().getBestNeighborSignal(cbe.getBlockPos());
         for (Segment s : topo.segments) {
@@ -309,6 +377,10 @@ public final class GridInstance {
             s.on = lead.manualOn() && rsOk && ruleOk && !shed;
             s.state = !lead.manualOn() ? SegmentStat.MANUAL_OFF : !rsOk ? SegmentStat.REDSTONE_OFF : !ruleOk ? SegmentStat.RULE_OFF
                     : shed ? SegmentStat.SHED : SegmentStat.ON;
+            if (cbe != null && lead.override() != 0) {
+                s.on = lead.override() == 1;
+                s.state = s.on ? SegmentStat.FORCED_ON : SegmentStat.FORCED_OFF;
+            }
             if (cbe != null) s.budget.max = lead.maxRate();
         }
         Map<GlobalPos, Boolean> pass = new HashMap<>();
@@ -393,6 +465,13 @@ public final class GridInstance {
         return null;
     }
 
+    /** Fill of the storage blocks of the whole grid; cable and generator buffers swing too fast for switching decisions. */
+    public double controlFill() {
+        if (topo.segments.isEmpty()) return Double.NaN;
+        Segment r = topo.root();
+        return r.subStorageCapacity <= 0 ? Double.NaN : r.subStorageStored * 100.0 / r.subStorageCapacity;
+    }
+
     @Nullable
     public PartitionBlockEntity partition(GlobalPos p) {
         ServerLevel level = server.getLevel(p.dimension());
@@ -415,6 +494,7 @@ public final class GridInstance {
             snap.controllerEnabled = ctrl.isSheddingEnabled();
         }
         snap.truncated = topo.truncated;
+        snap.controlFill = (float) controlFill();
         snap.warnings.addAll(topo.warnings);
         for (Segment s : topo.ordered()) snap.segments.add(stat(s));
         Segment focus = topo.byId(focusId);
@@ -429,6 +509,8 @@ public final class GridInstance {
                 snap.consumption = h.consumption.get(range);
                 snap.fill = h.fill.get(range);
                 snap.flow = h.flow.get(range);
+                snap.inflow = h.inflow.get(range);
+                snap.outflow = h.outflow.get(range);
             }
             if (withDevices) {
                 List<DeviceNode> list = new ArrayList<>();
@@ -486,6 +568,16 @@ public final class GridInstance {
         st.subCapacity = s.subCapacity;
         st.subProduction = (float) s.subProduction;
         st.subConsumption = (float) s.subConsumption;
+        st.storageStored = s.storageStored;
+        st.storageCapacity = s.storageCapacity;
+        st.genStored = s.genStored;
+        st.genCapacity = s.genCapacity;
+        st.cableStored = s.cableStored;
+        st.cableCapacity = s.cableCapacity;
+        for (Map.Entry<Integer, double[]> e : s.exchange.entrySet()) {
+            if (e.getKey() < 0 || e.getKey() >= topo.segments.size()) continue;
+            st.exchanges.add(new SegmentStat.Exchange(topo.segments.get(e.getKey()).id(), (float) e.getValue()[0], (float) e.getValue()[1]));
+        }
         st.feeders = s.feeders.size();
         st.bypassed = s.bypassed.size();
         st.fed = s.fed;
@@ -511,6 +603,7 @@ public final class GridInstance {
                 st.redstone = pbe.redstone();
                 st.redstoneMode = pbe.redstoneMode();
                 st.maxRate = pbe.maxRate();
+                st.override = pbe.override();
             } else {
                 st.state = SegmentStat.ON;
             }

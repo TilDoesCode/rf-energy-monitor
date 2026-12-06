@@ -36,6 +36,8 @@ public final class GridViews {
             case SegmentStat.BYPASSED -> "bypassed";
             case SegmentStat.PEER_OFF -> "peer_off";
             case SegmentStat.UNFED -> "unfed";
+            case SegmentStat.FORCED_ON -> "forced_on";
+            case SegmentStat.FORCED_OFF -> "forced_off";
             default -> "on";
         });
     }
@@ -48,7 +50,8 @@ public final class GridViews {
 
     public static int stateColor(SegmentStat s) {
         return switch (s.state) {
-            case SegmentStat.MANUAL_OFF, SegmentStat.RULE_OFF, SegmentStat.REDSTONE_OFF, SegmentStat.BYPASSED -> Theme.OFF;
+            case SegmentStat.MANUAL_OFF, SegmentStat.RULE_OFF, SegmentStat.REDSTONE_OFF, SegmentStat.BYPASSED, SegmentStat.FORCED_OFF -> Theme.OFF;
+            case SegmentStat.FORCED_ON -> Theme.ACCENT;
             case SegmentStat.SHED, SegmentStat.PEER_OFF, SegmentStat.UNFED -> Theme.WARN;
             case SegmentStat.LIMITED -> Theme.ACCENT;
             default -> Theme.PRODUCTION;
@@ -56,7 +59,8 @@ public final class GridViews {
     }
 
     public static boolean isOff(SegmentStat s) {
-        return s.state == SegmentStat.MANUAL_OFF || s.state == SegmentStat.RULE_OFF || s.state == SegmentStat.SHED || s.state == SegmentStat.REDSTONE_OFF;
+        return s.state == SegmentStat.MANUAL_OFF || s.state == SegmentStat.RULE_OFF || s.state == SegmentStat.SHED || s.state == SegmentStat.REDSTONE_OFF
+                || s.state == SegmentStat.FORCED_OFF;
     }
 
     // ---------------------------------------------------------------- overview
@@ -67,18 +71,20 @@ public final class GridViews {
         float pad = 4 * ts;
         int cols = w > 300 * ts ? 4 : 2;
         float tileW = (w - pad * (cols - 1)) / cols, tileH = lh * 2.6f;
+        float net = seg.net();
+        String devices = seg.producers + " ▲  " + seg.consumers + " ▼  " + seg.storages + " ■";
         String[][] tiles = {
-                {t("gridwatch.stat.production"), Units.rate(seg.subProduction)},
-                {t("gridwatch.stat.consumption"), Units.rate(seg.subConsumption)},
-                {t("gridwatch.stat.balance"), (seg.subProduction - seg.subConsumption >= 0 ? "+" : "") + Units.rate(seg.subProduction - seg.subConsumption)},
-                {t("gridwatch.stat.stored"), seg.subCapacity > 0 ? Units.energy(seg.subStored) : "—"},
-                {t("gridwatch.stat.producers"), String.valueOf(seg.subProducers)},
-                {t("gridwatch.stat.consumers"), String.valueOf(seg.subConsumers)},
-                {t("gridwatch.stat.storages"), String.valueOf(seg.subStorages)},
-                {t("gridwatch.stat.capacity"), seg.subCapacity > 0 ? Units.energy(seg.subCapacity) : "—"},
+                {t("gridwatch.stat.production"), Units.rate(seg.production)},
+                {t("gridwatch.stat.consumption"), Units.rate(seg.consumption)},
+                {t("gridwatch.stat.flow_in"), Units.rate(seg.flowIn)},
+                {t("gridwatch.stat.flow_out"), Units.rate(seg.flowOut)},
+                {t("gridwatch.stat.balance"), (net >= 0 ? "+" : "") + Units.rate(net)},
+                {t("gridwatch.stat.stored"), seg.capacity > 0 ? Units.energy(seg.stored) : "—"},
+                {t("gridwatch.stat.capacity"), seg.capacity > 0 ? Units.energy(seg.capacity) : "—"},
+                {t("gridwatch.stat.devices"), devices},
         };
-        int[] colors = {Theme.PRODUCTION, Theme.CONSUMPTION, seg.subProduction >= seg.subConsumption ? Theme.PRODUCTION : Theme.CONSUMPTION,
-                Theme.STORAGE, Theme.PRODUCTION, Theme.CONSUMPTION, Theme.STORAGE, Theme.STORAGE};
+        int[] colors = {Theme.PRODUCTION, Theme.CONSUMPTION, Theme.INFLOW, Theme.OUTFLOW, Math.abs(net) < 0.5f ? Theme.MUTED : net > 0 ? Theme.PRODUCTION : Theme.CONSUMPTION,
+                Theme.STORAGE, Theme.STORAGE, Theme.MUTED};
         int rows = (int) Math.ceil(tiles.length / (float) cols);
         for (int i = 0; i < tiles.length; i++) {
             int col = i % cols, row = i / cols;
@@ -89,26 +95,71 @@ public final class GridViews {
             c.text(c.fit(tiles[i][1], tileW - 8 * ts, ts * 1.25f), tx + 6 * ts, ty + 4 * ts + lh, Theme.TEXT, ts * 1.25f);
         }
         float by = y + rows * (tileH + pad);
-        float fill = seg.subFill();
+        float fill = seg.fill();
         if (by + lh * 1.6f < y + h) {
             String label = t("gridwatch.stat.fill") + ": " + (Float.isNaN(fill) ? t("gridwatch.stat.no_storage") : String.format("%.1f %%", fill));
             c.text(label, x, by, Theme.MUTED, ts * 0.85f);
+            String parts = bufferBreakdown(seg);
+            if (!parts.isEmpty()) c.textRight(c.fit(parts, w - c.textWidth(label, ts * 0.85f) - 10 * ts, ts * 0.75f), x + w, by + ts, Theme.MUTED, ts * 0.75f);
             float barY = by + lh;
             c.rect(x, barY, x + w, barY + 5 * ts, Theme.PANEL_HI, Canvas.L_PANEL);
             if (!Float.isNaN(fill)) c.rect(x, barY, x + w * Math.min(1, fill / 100f), barY + 5 * ts, Theme.STORAGE, Canvas.L_FILL);
-            if (snap.hasController && snap.shedFrom < 5) {
-                c.textRight(t("gridwatch.stat.shedding", snap.shedFrom), x + w, by, Theme.WARN, ts * 0.85f);
-            }
             by = barY + 9 * ts;
         }
-        if (y + h - by > 40 * ts) {
-            powerGraph(c, snap, x, by, w, y + h - by, ts);
+        String exchange = exchangeLine(snap, seg);
+        if (!exchange.isEmpty() && by + lh < y + h) {
+            c.text(c.fit(exchange, w, ts * 0.8f), x, by, Theme.FLOW, ts * 0.8f);
+            by += lh;
         }
+        boolean hasSubtree = seg.subProducers != seg.producers || seg.subConsumers != seg.consumers || seg.subStorages != seg.storages;
+        if (hasSubtree && by + lh < y + h) {
+            String total = t("gridwatch.stat.whole_grid", Units.rate(seg.subProduction), Units.rate(seg.subConsumption),
+                    seg.subCapacity > 0 ? Units.energy(seg.subStored) : "—");
+            c.text(c.fit(total, w, ts * 0.75f), x, by, Theme.MUTED, ts * 0.75f);
+            by += lh;
+        }
+        if (snap.hasController && snap.shedFrom < 5 && by + lh < y + h) {
+            c.text(t("gridwatch.stat.shedding", snap.shedFrom), x, by, Theme.WARN, ts * 0.8f);
+            by += lh;
+        }
+        if (y + h - by > 40 * ts) {
+            powerGraph(c, snap, x, by + 2 * ts, w, y + h - by - 2 * ts, ts);
+        }
+    }
+
+    /** "storage blocks X · generators Y · cables Z" for the buffers that are present. */
+    public static String bufferBreakdown(SegmentStat s) {
+        List<String> parts = new ArrayList<>();
+        if (s.storageCapacity > 0) parts.add(t("gridwatch.buffer.storage", Units.compact(s.storageStored)));
+        if (s.genCapacity > 0) parts.add(t("gridwatch.buffer.generators", Units.compact(s.genStored)));
+        if (s.cableCapacity > 0) parts.add(t("gridwatch.buffer.cables", Units.compact(s.cableStored)));
+        return parts.size() <= 1 && s.storageCapacity > 0 ? "" : String.join(" · ", parts);
+    }
+
+    /** "↓ from Main grid 120 FE/t · ↑ to Workshop 30 FE/t" for every counterpart with measurable flow. */
+    public static String exchangeLine(GridSnapshot snap, SegmentStat seg) {
+        List<String> parts = new ArrayList<>();
+        List<SegmentStat.Exchange> ex = new ArrayList<>(seg.exchanges);
+        ex.sort((a, b) -> Float.compare(b.in() + b.out(), a.in() + a.out()));
+        for (SegmentStat.Exchange e : ex) {
+            SegmentStat o = snap.segment(e.other());
+            String other = o == null ? "?" : o.isRoot() && !snap.gridName.isEmpty() ? snap.gridName : name(o);
+            if (e.in() >= 0.05f) parts.add(t("gridwatch.exchange.from", other, Units.rate(e.in())));
+            if (e.out() >= 0.05f) parts.add(t("gridwatch.exchange.to", other, Units.rate(e.out())));
+        }
+        return String.join("  ·  ", parts);
     }
 
     // ---------------------------------------------------------------- graphs
 
     public static void powerGraph(Canvas c, GridSnapshot snap, float x, float y, float w, float h, float ts) {
+        if (snap.segments.size() > 1) {
+            graph(c, x, y, w, h, ts, new float[][]{snap.production, snap.consumption, snap.inflow, snap.outflow},
+                    new int[]{Theme.PRODUCTION, Theme.CONSUMPTION, Theme.INFLOW, Theme.OUTFLOW},
+                    new String[]{t("gridwatch.stat.production"), t("gridwatch.stat.consumption"), t("gridwatch.stat.flow_in"), t("gridwatch.stat.flow_out")},
+                    -1, false, HistoryRange.byId(snap.range));
+            return;
+        }
         graph(c, x, y, w, h, ts, new float[][]{snap.production, snap.consumption}, new int[]{Theme.PRODUCTION, Theme.CONSUMPTION},
                 new String[]{t("gridwatch.stat.production"), t("gridwatch.stat.consumption")}, -1, false, HistoryRange.byId(snap.range));
     }
@@ -120,7 +171,8 @@ public final class GridViews {
     }
 
     public static void flowGraph(Canvas c, GridSnapshot snap, float x, float y, float w, float h, float ts) {
-        graph(c, x, y, w, h, ts, new float[][]{snap.flow}, new int[]{Theme.FLOW}, new String[]{t("gridwatch.stat.flow")}, -1, false, HistoryRange.byId(snap.range));
+        graph(c, x, y, w, h, ts, new float[][]{snap.inflow, snap.outflow}, new int[]{Theme.INFLOW, Theme.OUTFLOW},
+                new String[]{t("gridwatch.stat.flow_in"), t("gridwatch.stat.flow_out")}, -1, false, HistoryRange.byId(snap.range));
     }
 
     public static void graph(Canvas c, float x, float y, float w, float h, float ts, float[][] series, int[] colors, String[] names,
@@ -174,18 +226,79 @@ public final class GridViews {
             }
             c.disc(lastX, lastY, 2f * ts, col, Canvas.L_MARK);
         }
+        String[] labels = new String[names.length];
+        float legendW = 0;
+        for (int si = 0; si < names.length; si++) {
+            float[] s = series[si];
+            String val = s.length == 0 ? "—" : percent ? String.format("%.1f%%", s[s.length - 1]) : Units.rate(s[s.length - 1]);
+            labels[si] = names[si] + " " + val;
+            legendW += c.textWidth(labels[si], ts * 0.8f) + 18 * ts;
+        }
+        if (legendW > w - 8 * ts) {
+            legendW = 0;
+            for (int si = 0; si < names.length; si++) {
+                labels[si] = names[si];
+                legendW += c.textWidth(labels[si], ts * 0.8f) + 18 * ts;
+            }
+        }
+        float ls = ts * 0.8f * Math.min(1, (w - 8 * ts) / Math.max(1, legendW));
         float lx = x + 4 * ts;
         for (int si = 0; si < names.length; si++) {
             c.rect(lx, y + 3 * ts, lx + 6 * ts, y + 3 * ts + 6 * ts, colors[si], Canvas.L_MARK);
-            float[] s = series[si];
-            String val = s.length == 0 ? "—" : percent ? String.format("%.1f%%", s[s.length - 1]) : Units.rate(s[s.length - 1]);
-            String label = names[si] + " " + val;
-            c.text(label, lx + 9 * ts, y + 2.5f * ts, Theme.TEXT, ts * 0.8f);
-            lx += c.textWidth(label, ts * 0.8f) + 18 * ts;
+            c.text(labels[si], lx + 9 * ts, y + 2.5f * ts, Theme.TEXT, ls);
+            lx += c.textWidth(labels[si], ls) + 9 * ts + 9 * ts * ls / (ts * 0.8f);
         }
         String left = t("gridwatch.range.ago." + range.name().toLowerCase(java.util.Locale.ROOT));
         c.text(left, px, py + ph + 3 * ts, Theme.MUTED, ts * 0.75f);
         c.textRight(t("gridwatch.range.now"), px + pw, py + ph + 3 * ts, Theme.MUTED, ts * 0.75f);
+        graphHover(c, px, py, pw, ph, ts, series, colors, names, max, min, percent, range);
+    }
+
+    /** Mouse position for graph tooltips, set by screens while rendering; NaN in the world. */
+    public static float hoverX = Float.NaN, hoverY = Float.NaN;
+
+    private static void graphHover(Canvas c, float px, float py, float pw, float ph, float ts, float[][] series, int[] colors, String[] names,
+                                   float max, float min, boolean percent, HistoryRange range) {
+        if (Float.isNaN(hoverX) || hoverX < px - 2 || hoverX > px + pw + 2 || hoverY < py - 2 || hoverY > py + ph + 2) return;
+        int cap = range.points;
+        float step = pw / (cap - 1f);
+        int slot = Math.round((hoverX - px) / step);
+        int longest = 0;
+        for (float[] s : series) longest = Math.max(longest, s.length);
+        if (longest == 0 || slot < cap - longest) return;
+        float vx = px + slot * step;
+        float span = max - min;
+        c.rect(vx - 0.5f * ts, py, vx + 0.5f * ts, py + ph, Theme.alpha(Theme.TEXT, 0x90), Canvas.L_MARK);
+        List<String> lines = new ArrayList<>();
+        List<Integer> lineCols = new ArrayList<>();
+        int ago = (cap - 1 - slot) * range.secondsPerPoint;
+        lines.add(ago == 0 ? t("gridwatch.range.now") : t("gridwatch.graph.ago", duration(ago)));
+        lineCols.add(Theme.TEXT);
+        for (int si = 0; si < series.length; si++) {
+            float[] s = series[si];
+            int i = slot - (cap - s.length);
+            if (i < 0 || i >= s.length) continue;
+            float v = s[i];
+            float vy = py + ph * ((max - Math.max(min, Math.min(max, v))) / span);
+            c.disc(vx, vy, 2.2f * ts, colors[si], Canvas.L_TEXT);
+            lines.add(names[si] + ": " + (percent ? String.format("%.1f %%", v) : Units.rate(v)));
+            lineCols.add(colors[si]);
+        }
+        float tw = 0;
+        for (String l : lines) tw = Math.max(tw, c.textWidth(l, 0.8f * ts));
+        float bw = tw + 10 * ts, bh = lines.size() * 9 * ts + 6 * ts;
+        float bx = vx + 6 * ts + bw > px + pw ? vx - 6 * ts - bw : vx + 6 * ts;
+        float by = Math.max(py, Math.min(hoverY - bh / 2, py + ph - bh));
+        c.rect(bx, by, bx + bw, by + bh, 0xF0101418, Canvas.L_TEXT);
+        c.frame(bx, by, bx + bw, by + bh, 1, Theme.BORDER, Canvas.L_TEXT);
+        for (int i = 0; i < lines.size(); i++) c.text(lines.get(i), bx + 5 * ts, by + 4 * ts + i * 9 * ts, lineCols.get(i), 0.8f * ts);
+    }
+
+    public static String duration(int seconds) {
+        int h = seconds / 3600, m = seconds % 3600 / 60, s = seconds % 60;
+        if (h > 0) return h + " h " + (m > 0 ? m + " min" : "");
+        if (m > 0) return m + " min" + (s > 0 ? " " + s + " s" : "");
+        return s + " s";
     }
 
     private static float niceCeil(float v) {
@@ -200,10 +313,10 @@ public final class GridViews {
     public static void ranking(Canvas c, GridSnapshot snap, float x, float y, float w, float h, float ts, boolean byProduction, long selected) {
         c.rect(x, y, x + w, y + h, Theme.PANEL, Canvas.L_PANEL);
         List<SegmentStat> list = new ArrayList<>(snap.segments);
-        list.sort((a, b) -> Float.compare(byProduction ? b.subProduction : b.subConsumption, byProduction ? a.subProduction : a.subConsumption));
+        list.sort((a, b) -> Float.compare(byProduction ? b.production : b.consumption, byProduction ? a.production : a.consumption));
         float rowH = 14 * ts;
         float max = 1;
-        for (SegmentStat s : list) max = Math.max(max, byProduction ? s.subProduction : s.subConsumption);
+        for (SegmentStat s : list) max = Math.max(max, byProduction ? s.production : s.consumption);
         int rows = (int) ((h - 4 * ts) / rowH);
         float nameW = Math.min(110 * ts, w * 0.35f);
         for (int i = 0; i < Math.min(rows, list.size()); i++) {
@@ -213,8 +326,10 @@ public final class GridViews {
             int col = s.isRoot() ? Theme.ACCENT : s.color;
             c.rect(x + 4 * ts, ry + 2 * ts, x + 8 * ts, ry + 8 * ts, col, Canvas.L_MARK);
             c.text(c.fit(name(s), nameW - 14 * ts, ts * 0.8f), x + 12 * ts, ry + 2 * ts, isOff(s) ? Theme.MUTED : Theme.TEXT, ts * 0.8f);
-            float v = byProduction ? s.subProduction : s.subConsumption;
-            float bx = x + nameW, bw = w - nameW - 60 * ts;
+            float v = byProduction ? s.production : s.consumption;
+            float bx = x + nameW, bw = w - nameW - 118 * ts;
+            String flows = (s.flowIn >= 0.05f ? "↓" + Units.compact(s.flowIn) + " " : "") + (s.flowOut >= 0.05f ? "↑" + Units.compact(s.flowOut) : "");
+            if (!flows.isEmpty()) c.textRight(c.fit(flows.trim(), 54 * ts, ts * 0.7f), x + w - 60 * ts, ry + 2.5f * ts, Theme.FLOW, ts * 0.7f);
             c.rect(bx, ry + 2 * ts, bx + bw, ry + 8 * ts, Theme.PANEL_HI, Canvas.L_FILL);
             c.rect(bx, ry + 2 * ts, bx + bw * (v / max), ry + 8 * ts, byProduction ? Theme.PRODUCTION : Theme.CONSUMPTION, Canvas.L_LINE);
             c.textRight(Units.rate(v), x + w - 4 * ts, ry + 2 * ts, Theme.TEXT, ts * 0.8f);
@@ -224,7 +339,7 @@ public final class GridViews {
     /** Row index for clicks in {@link #ranking}. */
     public static SegmentStat rankingAt(GridSnapshot snap, float y0, float mouseY, float ts, boolean byProduction) {
         List<SegmentStat> list = new ArrayList<>(snap.segments);
-        list.sort((a, b) -> Float.compare(byProduction ? b.subProduction : b.subConsumption, byProduction ? a.subProduction : a.subConsumption));
+        list.sort((a, b) -> Float.compare(byProduction ? b.production : b.consumption, byProduction ? a.production : a.consumption));
         int i = (int) ((mouseY - y0 - 3 * ts) / (14 * ts));
         return i >= 0 && i < list.size() ? list.get(i) : null;
     }
@@ -232,13 +347,21 @@ public final class GridViews {
     // ---------------------------------------------------------------- subnet card
 
     public static void subnetHeader(Canvas c, SegmentStat s, float x, float y, float w, float ts) {
+        subnetHeader(c, s, x, y, w, ts, 0);
+    }
+
+    /** Header of a segment; {@code reserve} keeps space free at the right edge (e.g. for the override switch). */
+    public static void subnetHeader(Canvas c, SegmentStat s, float x, float y, float w, float ts, float reserve) {
         int col = s.isRoot() ? Theme.ACCENT : s.color;
         c.rect(x, y, x + 3 * ts, y + 20 * ts, col, Canvas.L_MARK);
-        c.text(c.fit(name(s), w - 120 * ts, ts * 1.2f), x + 7 * ts, y + 1 * ts, Theme.TEXT, ts * 1.2f);
+        w -= reserve;
+        String flow = "↓ " + Units.rate(s.flowIn) + "  ↑ " + Units.rate(s.flowOut);
+        boolean showFlow = !s.isRoot() && w - c.textWidth(flow, ts * 0.8f) > 110 * ts;
+        float nameW = showFlow ? w - c.textWidth(flow, ts * 0.8f) - 16 * ts : w - 10 * ts;
+        c.text(c.fit(name(s), nameW, ts * 1.2f), x + 7 * ts, y + 1 * ts, Theme.TEXT, ts * 1.2f);
         String info = s.isRoot() ? stateLabel(s) : t("gridwatch.priority.short", s.priority) + " · " + stateLabel(s);
-        c.text(info, x + 7 * ts, y + 13 * ts, s.isRoot() ? Theme.MUTED : stateColor(s), ts * 0.75f);
-        if (!s.isRoot()) {
-            String flow = "↓ " + Units.rate(s.flowIn) + "  ↑ " + Units.rate(s.flowOut);
+        c.text(c.fit(info, w - 10 * ts, ts * 0.75f), x + 7 * ts, y + 13 * ts, s.isRoot() ? Theme.MUTED : stateColor(s), ts * 0.75f);
+        if (showFlow) {
             c.textRight(flow, x + w, y + 3 * ts, Theme.FLOW, ts * 0.8f);
             if (s.maxRate > 0) c.textRight(t("gridwatch.limit.short", Units.rate(s.maxRate)), x + w, y + 13 * ts, Theme.MUTED, ts * 0.7f);
         }

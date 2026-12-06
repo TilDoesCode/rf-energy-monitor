@@ -118,6 +118,10 @@ public final class DemoDirector {
     private static void planSteps(Minecraft mc) {
         steps.clear();
         BaseGridScreen.suppressHover = true;
+        if (Boolean.getBoolean("gridwatch.demo.v04")) {
+            planV04(mc);
+            return;
+        }
         if (Boolean.getBoolean("gridwatch.demo.multiroute")) {
             planMultiRoute(mc);
             return;
@@ -312,6 +316,51 @@ public final class DemoDirector {
         tp(16.5, 0.1, 0.8, -163, 18);
         wait(60);
         shot("76_analyzer_coupling");
+        steps.add(mc::stop);
+    }
+
+    /** Shots for inflow/outflow accounting, buffer breakdown, graph hover, the override switch and levers on partitions. */
+    private static void planV04(Minecraft mc) {
+        act(() -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                if (server.overworld().getBlockEntity(DemoBuilder.labor) instanceof dev.gridwatch.block.entity.PartitionBlockEntity p) p.setOverride(2);
+            });
+        });
+        wait(260);
+        tp(1.5, 1, 3.5, 180, 20);
+        screen(() -> new MonitorScreen(DemoBuilder.monitor));
+        wait(40);
+        shot("80_overview_root");
+        act(() -> focusByName("Mobfarm"));
+        wait(50);
+        shot("81_overview_subnet");
+        act(() -> current().setFocus(0));
+        act(() -> current().selectTab(3));
+        wait(50);
+        act(() -> BaseGridScreen.demoMouse = new int[]{440, 150});
+        wait(5);
+        shot("82_graph_hover");
+        act(() -> BaseGridScreen.demoMouse = null);
+        screen(() -> new ControllerScreen(DemoBuilder.controller));
+        act(() -> focusByName("Labor"));
+        wait(50);
+        shot("83_controller_override");
+        act(() -> focusByName("Mobfarm"));
+        act(() -> current().selectTab(2));
+        wait(50);
+        shot("84_controller_subnets");
+        act(() -> current().selectTab(1));
+        wait(50);
+        shot("85_map");
+        act(() -> mc.setScreen(null));
+        act(() -> mc.options.hideGui = true);
+        tp(16.6, 0.0, -4.9, -20, 25);
+        wait(40);
+        shot("86_lever_on_coupling");
+        tp(19.4, 0.0, -4.8, 46, 25);
+        wait(40);
+        shot("87_lever_side");
         steps.add(mc::stop);
     }
 

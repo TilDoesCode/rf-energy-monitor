@@ -42,6 +42,20 @@ Dazu die bisherigen Modi Übersicht, Leistungs-/Speichergraph, Subnetz-Karte, Ra
 - **Schleichen + Rechtsklick auf einen FE-Block**: auf den aktuellen Funkkanal legen bzw. entfernen. Alle Blöcke auf einem Kanal zählen als *ein* Netz – so werden Ender-/Flux-/Wireless-Strecken (Flux Plug ↔ Point, Ender Cells, Entangloporter, IE-Drähte …) abgebildet.
 - **Schleichen + Rechtsklick in die Luft**: nächster Kanal (1–32).
 
+## Werte pro Netz: Verbrauch, Zufluss, Abfluss, Speicher
+Jedes Netz (Hauptnetz und jedes Subnetz) zeigt **nur seine eigenen Geräte**: Erzeugung und Verbrauch der Geräte in genau diesem Abschnitt. Energie, die über Partitionen wandert, ist kein Verbrauch, sondern **Zufluss** bzw. **Abfluss** – gemessen am echten Durchfluss jeder Partition und pro Gegenstelle aufgeschlüsselt („↓ aus Hauptnetz 120 FE/t · ↑ an Werkstatt 30 FE/t“). Pendelt Energie über parallele Wege hin und her, wird pro Gegenstelle saldiert.
+
+**Netto-Bilanz = Erzeugung + Zufluss − Verbrauch − Abfluss** – also das, was in den eigenen Puffern ankommt oder ihnen fehlt. Die Summe über das ganze Netz steht zusätzlich in einer Zeile „Gesamtes Netz inkl. Subnetze“.
+
+**Gespeichert** umfasst Speicherblöcke, die internen Puffer von **Generatoren** und die Puffer von **Leitungen**. Mekanism-Kabel melden den Puffer ihres ganzen Kabelnetzes; er zählt einmal pro zusammenhängender Kabelgruppe (erweiterbar per Tag `gridwatch:shared_buffer_cables`). Eingangspuffer von Maschinen zählen nicht – das Netz kann sie nicht zurückholen. **Lastabwurf und Speicher-Regeln** richten sich nur nach den Speicherblöcken des ganzen Netzes, weil Kabel- und Generatorpuffer im Sekundentakt schwanken.
+
+Alle Graphen zeigen beim Darüberfahren mit der Maus die genauen Werte zum jeweiligen Zeitpunkt.
+
+## Controller-Schalter und Hebel
+Ist im Controller ein Subnetz ausgewählt, steht oben rechts **Auto | An | Aus**. *An* und *Aus* übergehen Regeln, Lastabwurf, Redstone und den Schalter an der Partition; das eingestellte Limit bleibt aktiv, und die Beide-Seiten-Regel gilt weiter (ein Subnetz hinter einem abgeschalteten Elternnetz bleibt ohne Einspeisung). Der Schalter gilt, solange ein Controller im Netz ist.
+
+**Hebel, Knöpfe und Redstone-Fackeln** lassen sich an jede Seite einer Partition setzen, die nicht von Kabeln belegt ist. Die Partition bekommt dort einen sichtbaren Redstone-Anschluss.
+
 ## Mehrere Wege, Kopplungen und Umgehungen
 Ein **Subnetz** ist alles, was elektrisch zusammenhängt, wenn man die Partitionen herausnimmt. Kabel, Speicher und Funkverbindungen leiten weiter, reine Erzeuger und Verbraucher nicht. Jede Partition hat genau eine Rolle:
 

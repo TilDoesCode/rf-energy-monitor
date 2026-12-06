@@ -33,6 +33,8 @@ public class ControllerScreen extends MonitorScreen {
     private boolean ruleInvert;
     private EditBox aBox, bBox, rateBox;
     private int ruleScroll;
+    private float[][] switchHits;
+    private SegmentStat switchSeg;
 
     public ControllerScreen(BlockPos pos) {
         super(Component.translatable("block.gridwatch.grid_controller"), pos);
@@ -184,7 +186,20 @@ public class ControllerScreen extends MonitorScreen {
     }
 
     @Override
+    protected float headerReserve(SegmentStat seg) {
+        return seg.isRoot() || seg.partitionPos == null ? 0 : OverrideSwitch.width() + 6;
+    }
+
+    @Override
+    protected void headerExtras(GuiCanvas c, SegmentStat seg, float right, float y, int mx, int my) {
+        if (headerReserve(seg) <= 0) return;
+        switchSeg = seg;
+        switchHits = OverrideSwitch.draw(c, right, y + 1, seg.override, mx, my);
+    }
+
+    @Override
     protected void renderContent(GuiCanvas c, int mx, int my, float pt) {
+        switchHits = null;
         if (tab < SHED) {
             super.renderContent(c, mx, my, pt);
             return;
@@ -204,8 +219,8 @@ public class ControllerScreen extends MonitorScreen {
         float x = left + 10, y = contentTop();
         float barX = x + 4, barTop = y + 14, barBottom = top + h - 34, barW = 26;
         SegmentStat root = snap.root();
-        float fill = root.subFill();
-        c.text(GridViews.t("gridwatch.stat.fill"), x, y + 2, Theme.MUTED, 0.8f);
+        float fill = snap.controlFill;
+        c.text(GridViews.t("gridwatch.shed.fill_basis"), x, y + 2, Theme.MUTED, 0.8f);
         c.rect(barX, barTop, barX + barW, barBottom, Theme.PANEL_HI, Canvas.L_PANEL);
         if (!Float.isNaN(fill)) c.rect(barX, barBottom - (barBottom - barTop) * fill / 100f, barX + barW, barBottom, Theme.STORAGE, Canvas.L_FILL);
         for (int i = 0; i < 5; i++) {
@@ -268,7 +283,8 @@ public class ControllerScreen extends MonitorScreen {
             c.text(GridViews.t("gridwatch.rules.select"), rx, y + 4, Theme.MUTED, 0.85f);
             return;
         }
-        GridViews.subnetHeader(c, seg, rx, y, rw, 0.85f);
+        GridViews.subnetHeader(c, seg, rx, y, rw, 0.85f, headerReserve(seg));
+        headerExtras(c, seg, rx + rw, y, mx, my);
         c.text(GridViews.t("gridwatch.rules.condition"), rx, y + 30, Theme.MUTED, 0.75f);
         ScheduleRule.Mode m = ScheduleRule.Mode.byId(ruleMode);
         if (m == ScheduleRule.Mode.GAME_TIME || m == ScheduleRule.Mode.REAL_TIME) {
@@ -308,6 +324,14 @@ public class ControllerScreen extends MonitorScreen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        int mode = OverrideSwitch.hit(switchHits, mx, my);
+        if (mode >= 0 && switchSeg != null && switchSeg.partitionPos != null) {
+            PacketDistributor.sendToServer(new Payloads.SegmentOverride(pos, switchSeg.partitionPos, mode));
+            switchSeg.override = mode;
+            net.minecraft.client.Minecraft.getInstance().getSoundManager().play(
+                    net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1f));
+            return true;
+        }
         if (tab == RULES) {
             GridSnapshot snap = snapshot();
             float x = left + 10, y = contentTop(), listW = w / 2f - 16;

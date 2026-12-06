@@ -19,34 +19,46 @@ public final class Metrics {
     }
 
     public static float net(SegmentStat s) {
-        return s.subProduction - s.subConsumption;
+        return s.net();
     }
 
     public static double value(SegmentStat s, DisplayMetric m) {
         return switch (m) {
             case NET -> net(s);
-            case PRODUCTION -> s.subProduction;
-            case CONSUMPTION -> s.subConsumption;
-            case STORED -> s.subStored;
-            case FILL -> s.subCapacity > 0 ? s.subFill() : Double.NaN;
-            case FLOW -> s.isRoot() ? net(s) : s.flowIn - s.flowOut;
+            case PRODUCTION -> s.production;
+            case CONSUMPTION -> s.consumption;
+            case STORED -> s.stored;
+            case FILL -> s.capacity > 0 ? s.fill() : Double.NaN;
+            case FLOW -> s.flowIn - s.flowOut;
+            case INFLOW -> s.flowIn;
+            case OUTFLOW -> s.flowOut;
         };
     }
 
     /** History of the focused segment for that metric (oldest first). */
     public static float[] series(GridSnapshot snap, SegmentStat s, DisplayMetric m) {
         return switch (m) {
-            case NET -> diff(snap.production, snap.consumption);
+            case NET -> net(snap);
             case PRODUCTION -> snap.production;
             case CONSUMPTION -> snap.consumption;
             case FILL -> clampFill(snap.fill);
             case STORED -> {
                 float[] f = clampFill(snap.fill);
-                for (int i = 0; i < f.length; i++) f[i] = (float) (f[i] / 100.0 * s.subCapacity);
+                for (int i = 0; i < f.length; i++) f[i] = (float) (f[i] / 100.0 * s.capacity);
                 yield f;
             }
-            case FLOW -> s.isRoot() ? diff(snap.production, snap.consumption) : snap.flow;
+            case FLOW -> snap.flow;
+            case INFLOW -> snap.inflow;
+            case OUTFLOW -> snap.outflow;
         };
+    }
+
+    /** production + inflow - consumption - outflow per history point. */
+    private static float[] net(GridSnapshot snap) {
+        float[] r = diff(snap.production, snap.consumption);
+        int n = Math.min(r.length, snap.flow.length);
+        for (int i = 0; i < n; i++) r[r.length - n + i] += snap.flow[snap.flow.length - n + i];
+        return r;
     }
 
     private static float[] diff(float[] a, float[] b) {
@@ -83,6 +95,8 @@ public final class Metrics {
             case PRODUCTION -> Theme.PRODUCTION;
             case CONSUMPTION -> Theme.CONSUMPTION;
             case STORED, FILL -> fillColor(m == DisplayMetric.FILL ? (float) v : Float.NaN);
+            case INFLOW -> Theme.INFLOW;
+            case OUTFLOW -> Theme.OUTFLOW;
         };
     }
 
@@ -120,21 +134,21 @@ public final class Metrics {
 
     /** Time until the storage of s runs empty or full, from the smoothed net power. */
     public static Runtime runtime(GridSnapshot snap, SegmentStat s) {
-        if (s.subCapacity <= 0) return new Runtime(RunKind.NONE, 0, 0);
+        if (s.capacity <= 0) return new Runtime(RunKind.NONE, 0, 0);
         float net = net(s);
         float[] hist = diff(snap.production, snap.consumption);
         if (hist.length >= 3 && snap.focusId == s.id) net = avg(hist, Math.max(0, hist.length - 10), hist.length);
         double fe = net * 20.0;
-        double fill = s.subStored / (double) s.subCapacity;
-        if (Math.abs(net) < Math.max(0.5, s.subCapacity * 1e-7)) {
+        double fill = s.stored / (double) s.capacity;
+        if (Math.abs(net) < Math.max(0.5, s.capacity * 1e-7)) {
             if (fill >= 0.999) return new Runtime(RunKind.IS_FULL, 0, net);
             return new Runtime(RunKind.STABLE, 0, net);
         }
         if (net > 0) {
             if (fill >= 0.999) return new Runtime(RunKind.IS_FULL, 0, net);
-            return new Runtime(RunKind.FULL, (s.subCapacity - s.subStored) / fe, net);
+            return new Runtime(RunKind.FULL, (s.capacity - s.stored) / fe, net);
         }
-        if (s.subStored <= 0) return new Runtime(RunKind.IS_EMPTY, 0, net);
-        return new Runtime(RunKind.EMPTY, s.subStored / -fe, net);
+        if (s.stored <= 0) return new Runtime(RunKind.IS_EMPTY, 0, net);
+        return new Runtime(RunKind.EMPTY, s.stored / -fe, net);
     }
 }

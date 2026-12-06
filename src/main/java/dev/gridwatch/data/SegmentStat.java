@@ -6,7 +6,7 @@ import net.minecraft.network.FriendlyByteBuf;
 /** Live numbers of one segment; "sub" values include all nested subnets. */
 public final class SegmentStat {
     public static final byte ON = 0, MANUAL_OFF = 1, RULE_OFF = 2, SHED = 3, ROOT = 4, REDSTONE_OFF = 5, LIMITED = 6,
-            BYPASSED = 7, PEER_OFF = 8, UNFED = 9;
+            BYPASSED = 7, PEER_OFF = 8, UNFED = 9, FORCED_ON = 10, FORCED_OFF = 11;
 
     public long id;
     public long parentId;
@@ -26,6 +26,8 @@ public final class SegmentStat {
     public int redstone;
     public int redstoneMode;
     public int maxRate;
+    /** Controller override: 0 auto, 1 forced on, 2 forced off. */
+    public int override;
     public int depth;
     /** Number of parallel partitions feeding this subnet. */
     public int feeders;
@@ -33,11 +35,28 @@ public final class SegmentStat {
     public int bypassed;
     /** True when the subnet can currently draw energy from the main network. */
     public boolean fed = true;
+    /** Buffer breakdown of stored/capacity. */
+    public long storageStored, storageCapacity, genStored, genCapacity, cableStored, cableCapacity;
+    /** Measured transfers with another segment (FE/t into this one, out of it). */
+    public record Exchange(long other, float in, float out) {
+    }
+
+    public final java.util.List<Exchange> exchanges = new java.util.ArrayList<>();
     public final java.util.List<Long> crossIds = new java.util.ArrayList<>();
     public final java.util.List<Boolean> crossOpen = new java.util.ArrayList<>();
 
     public boolean isRoot() {
         return partitionPos == null;
+    }
+
+    /** Fill of this segment's own buffers (storage blocks, generators, cables) in percent, NaN without any. */
+    public float fill() {
+        return capacity <= 0 ? Float.NaN : (float) (stored * 100.0 / capacity);
+    }
+
+    /** Own balance including transfers: what this segment adds to (or takes from) its own buffers. */
+    public float net() {
+        return production + flowIn - consumption - flowOut;
     }
 
     public float subFill() {
@@ -78,7 +97,20 @@ public final class SegmentStat {
         buf.writeByte(redstone);
         buf.writeByte(redstoneMode);
         buf.writeVarInt(maxRate);
+        buf.writeByte(override);
         buf.writeByte(depth);
+        buf.writeVarLong(storageStored);
+        buf.writeVarLong(storageCapacity);
+        buf.writeVarLong(genStored);
+        buf.writeVarLong(genCapacity);
+        buf.writeVarLong(cableStored);
+        buf.writeVarLong(cableCapacity);
+        buf.writeVarInt(exchanges.size());
+        for (Exchange e : exchanges) {
+            buf.writeLong(e.other());
+            buf.writeFloat(e.in());
+            buf.writeFloat(e.out());
+        }
         buf.writeVarInt(feeders);
         buf.writeVarInt(bypassed);
         buf.writeBoolean(fed);
@@ -123,7 +155,16 @@ public final class SegmentStat {
         s.redstone = buf.readByte();
         s.redstoneMode = buf.readByte();
         s.maxRate = buf.readVarInt();
+        s.override = buf.readByte();
         s.depth = buf.readByte();
+        s.storageStored = buf.readVarLong();
+        s.storageCapacity = buf.readVarLong();
+        s.genStored = buf.readVarLong();
+        s.genCapacity = buf.readVarLong();
+        s.cableStored = buf.readVarLong();
+        s.cableCapacity = buf.readVarLong();
+        int ex = Math.min(buf.readVarInt(), 256);
+        for (int i = 0; i < ex; i++) s.exchanges.add(new Exchange(buf.readLong(), buf.readFloat(), buf.readFloat()));
         s.feeders = buf.readVarInt();
         s.bypassed = buf.readVarInt();
         s.fed = buf.readBoolean();

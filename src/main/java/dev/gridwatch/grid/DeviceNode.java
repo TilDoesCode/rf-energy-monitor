@@ -15,6 +15,8 @@ public final class DeviceNode {
     public int segment;
     /** Another segment this terminal is also connected to, or -1 (producers/consumers do not join segments). */
     public int alsoIn = -1;
+    /** Cables sharing one network buffer (e.g. Mekanism) get the same group id; -1 = own buffer. */
+    public int bufferGroup = -1;
     public boolean canReceive, canExtract;
 
     // flow bookkeeping (carried over between rescans)

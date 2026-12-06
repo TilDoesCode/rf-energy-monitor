@@ -579,6 +579,11 @@ def build_partition():
             els.append(E([x, 3, z], [x + 2, 13, z + 2], "partition_frame", faces=("north", "south", "east", "west"), uv=pil))
         els.append(E([4, 7, 4], [12, 9, 12], f"partition_band_{state}", uv=band, light=True))
         model(f"block/network_partition_{state}", els, "partition_end")
+    # redstone socket for levers/buttons/torches, authored on the north face; rotated per side in the blockstate
+    model("block/network_partition_socket", [
+        E([4, 4, 0], [12, 12, 1], {"*": "steel_plate", "north": "port"}, uv={"north": [4, 4, 12, 12]}),
+        E([6, 6, 1], [10, 10, 5], "partition_frame", faces=("east", "west", "up", "down")),
+    ], "steel_plate")
 
 
 def build_controller():
@@ -675,7 +680,15 @@ def blockstates():
         v[f"active={active},axis=x"] = {"model": m, "x": 90, "y": 90}
         v[f"active={active},axis=y"] = {"model": m}
         v[f"active={active},axis=z"] = {"model": m, "x": 90}
-    bs["network_partition"] = {"variants": v}
+    parts = []
+    for active in ("false", "true"):
+        m = f"{MODID}:block/network_partition_{'on' if active == 'true' else 'off'}"
+        for axis, rot in (("x", {"x": 90, "y": 90}), ("y", {}), ("z", {"x": 90})):
+            parts.append({"when": {"active": active, "axis": axis}, "apply": dict({"model": m}, **rot)})
+    sock = f"{MODID}:block/network_partition_socket"
+    for side, rot in (("north", {}), ("east", {"y": 90}), ("south", {"y": 180}), ("west", {"y": 270}), ("up", {"x": 270}), ("down", {"x": 90})):
+        parts.append({"when": {side: "true"}, "apply": dict({"model": sock}, **rot)})
+    bs["network_partition"] = {"multipart": parts}
     v = {}
     for active in ("false", "true"):
         for f, r in HFACE.items():

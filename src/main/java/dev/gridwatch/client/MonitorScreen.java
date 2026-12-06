@@ -123,7 +123,8 @@ public class MonitorScreen extends BaseGridScreen {
         footer(c, snap);
         switch (tab) {
             case OVERVIEW -> {
-                GridViews.subnetHeader(c, seg, x, y, cw, 1f);
+                GridViews.subnetHeader(c, seg, x, y, cw, 1f, headerReserve(seg));
+                headerExtras(c, seg, x + cw, y, mx, my);
                 GridViews.overview(c, snap, seg, x, y + 26, cw, ch - 26, 1f);
             }
             case MAP -> {
@@ -133,12 +134,14 @@ public class MonitorScreen extends BaseGridScreen {
                 float listW = cw * 0.52f;
                 GridViews.ranking(c, snap, x, y, listW, ch, 1f, rankByProduction, focus);
                 float rx = x + listW + 6, rw = cw - listW - 6;
-                GridViews.subnetHeader(c, seg, rx, y, rw, 0.85f);
+                GridViews.subnetHeader(c, seg, rx, y, rw, 0.85f, headerReserve(seg));
+                headerExtras(c, seg, rx + rw, y, mx, my);
                 subnetDetails(c, seg, rx, y + 24, rw);
                 GridViews.powerGraph(c, snap, rx, y + 24 + 50, rw, ch - 74, 0.8f);
             }
             case GRAPHS -> {
-                GridViews.subnetHeader(c, seg, x, y, cw, 1f);
+                GridViews.subnetHeader(c, seg, x, y, cw, 1f, headerReserve(seg));
+                headerExtras(c, seg, x + cw, y, mx, my);
                 float gy = y + 26, gh = ch - 26;
                 switch (graphKind) {
                     case 1 -> GridViews.storageGraph(c, snap, x, gy, cw, gh, 1f);
@@ -152,12 +155,20 @@ public class MonitorScreen extends BaseGridScreen {
         }
     }
 
+    /** Space kept free at the right of segment headers for controls of subclasses. */
+    protected float headerReserve(SegmentStat seg) {
+        return 0;
+    }
+
+    protected void headerExtras(GuiCanvas c, SegmentStat seg, float right, float y, int mx, int my) {
+    }
+
     private void subnetDetails(GuiCanvas c, SegmentStat s, float x, float y, float w) {
         String[] l = {
-                GridViews.t("gridwatch.stat.production") + ": " + Units.rate(s.subProduction),
-                GridViews.t("gridwatch.stat.consumption") + ": " + Units.rate(s.subConsumption),
-                GridViews.t("gridwatch.stat.devices_short", s.subProducers, s.subConsumers, s.subStorages),
-                GridViews.t("gridwatch.stat.stored") + ": " + (s.subCapacity > 0 ? Units.energy(s.subStored) + " / " + Units.energy(s.subCapacity) : "—"),
+                GridViews.t("gridwatch.stat.production") + ": " + Units.rate(s.production) + " · " + GridViews.t("gridwatch.stat.flow_in") + ": " + Units.rate(s.flowIn),
+                GridViews.t("gridwatch.stat.consumption") + ": " + Units.rate(s.consumption) + " · " + GridViews.t("gridwatch.stat.flow_out") + ": " + Units.rate(s.flowOut),
+                GridViews.t("gridwatch.stat.devices_short", s.producers, s.consumers, s.storages),
+                GridViews.t("gridwatch.stat.stored") + ": " + (s.capacity > 0 ? Units.energy(s.stored) + " / " + Units.energy(s.capacity) : "—"),
         };
         for (int i = 0; i < l.length; i++) c.text(c.fit(l[i], w, 0.8f), x, y + i * 10, i < 2 ? (i == 0 ? Theme.PRODUCTION : Theme.CONSUMPTION) : Theme.TEXT, 0.8f);
     }
@@ -175,7 +186,8 @@ public class MonitorScreen extends BaseGridScreen {
     }
 
     private void devices(GuiCanvas c, GridSnapshot snap, SegmentStat seg, float x, float y, float cw, float ch, int mx, int my) {
-        GridViews.subnetHeader(c, seg, x, y, cw, 0.85f);
+        GridViews.subnetHeader(c, seg, x, y, cw, 0.85f, headerReserve(seg));
+        headerExtras(c, seg, x + cw, y, mx, my);
         float ly = y + 22;
         c.rect(x, ly, x + cw, y + ch, Theme.PANEL, Canvas.L_PANEL);
         float[] colX = {x + 4, x + cw * 0.44f, x + cw * 0.58f, x + cw * 0.72f, x + cw * 0.86f};

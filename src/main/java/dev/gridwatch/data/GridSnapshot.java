@@ -28,6 +28,10 @@ public final class GridSnapshot {
     public float[] consumption = new float[0];
     public float[] fill = new float[0];
     public float[] flow = new float[0];
+    public float[] inflow = new float[0];
+    public float[] outflow = new float[0];
+    /** Storage-block fill of the whole grid used by load shedding and storage rules (NaN = none). */
+    public float controlFill = Float.NaN;
     public final List<DeviceStat> devices = new ArrayList<>();
     public final List<String> warnings = new ArrayList<>();
 
@@ -63,6 +67,9 @@ public final class GridSnapshot {
         writeArray(buf, consumption);
         writeArray(buf, fill);
         writeArray(buf, flow);
+        writeArray(buf, inflow);
+        writeArray(buf, outflow);
+        buf.writeFloat(controlFill);
         buf.writeVarInt(devices.size());
         for (DeviceStat d : devices) d.write(buf);
         buf.writeVarInt(warnings.size());
@@ -89,6 +96,9 @@ public final class GridSnapshot {
         s.consumption = readArray(buf);
         s.fill = readArray(buf);
         s.flow = readArray(buf);
+        s.inflow = readArray(buf);
+        s.outflow = readArray(buf);
+        s.controlFill = buf.readFloat();
         int d = buf.readVarInt();
         for (int i = 0; i < d; i++) s.devices.add(DeviceStat.read(buf));
         int w = buf.readVarInt();

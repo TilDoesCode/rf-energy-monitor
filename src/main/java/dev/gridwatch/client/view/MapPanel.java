@@ -131,21 +131,21 @@ public final class MapPanel {
         ly += 10;
         List<String[]> rows = new ArrayList<>();
         List<Integer> cols = new ArrayList<>();
-        rows.add(new String[]{GridViews.t("gridwatch.stat.production"), Units.rate(s.subProduction)});
+        rows.add(new String[]{GridViews.t("gridwatch.stat.production"), Units.rate(s.production)});
         cols.add(Theme.PRODUCTION);
-        rows.add(new String[]{GridViews.t("gridwatch.stat.consumption"), Units.rate(s.subConsumption)});
+        rows.add(new String[]{GridViews.t("gridwatch.stat.consumption"), Units.rate(s.consumption)});
         cols.add(Theme.CONSUMPTION);
+        rows.add(new String[]{GridViews.t("gridwatch.stat.flow_in"), Units.rate(s.flowIn)});
+        cols.add(Theme.INFLOW);
+        rows.add(new String[]{GridViews.t("gridwatch.stat.flow_out"), Units.rate(s.flowOut)});
+        cols.add(Theme.OUTFLOW);
         if (!s.isRoot()) {
-            rows.add(new String[]{GridViews.t("gridwatch.stat.flow_in"), Units.rate(s.flowIn)});
-            cols.add(Theme.FLOW);
-            rows.add(new String[]{GridViews.t("gridwatch.stat.flow_out"), Units.rate(s.flowOut)});
-            cols.add(Theme.FLOW);
             if (s.maxRate > 0) {
                 rows.add(new String[]{GridViews.t("gridwatch.rules.max_rate"), Units.rate(s.maxRate)});
                 cols.add(Theme.ACCENT);
             }
         }
-        rows.add(new String[]{GridViews.t("gridwatch.stat.stored"), s.subCapacity > 0 ? Units.compact(s.subStored) + " / " + Units.energy(s.subCapacity) : "—"});
+        rows.add(new String[]{GridViews.t("gridwatch.stat.stored"), s.capacity > 0 ? Units.compact(s.stored) + " / " + Units.energy(s.capacity) : "—"});
         cols.add(Theme.STORAGE);
         float bottom = py + ph - BTN_H - 8;
         float sparkMin = 30;
@@ -178,7 +178,10 @@ public final class MapPanel {
                 float[] mm = Metrics.minMax(series);
                 float lo = Math.min(0, mm[0]), hi = Math.max(0, mm[1]);
                 float padV = Math.max(1, hi - lo) * 0.08f;
-                Widgets.sparkline(c, series, ix + 2, sy + 9, iw - 4, sh - 12, net >= 0 ? Theme.PRODUCTION : Theme.CONSUMPTION, lo - (lo < 0 ? padV : 0), hi + (hi > 0 ? padV : 0) + (hi == lo ? 1 : 0), 0.9f);
+                float smin = lo - (lo < 0 ? padV : 0), smax = hi + (hi > 0 ? padV : 0) + (hi == lo ? 1 : 0);
+                int scol = net >= 0 ? Theme.PRODUCTION : Theme.CONSUMPTION;
+                Widgets.sparkline(c, series, ix + 2, sy + 9, iw - 4, sh - 12, scol, smin, smax, 0.9f);
+                Widgets.sparklineHover(c, series, ix + 2, sy + 9, iw - 4, sh - 12, smin, smax, GridViews.t("gridwatch.metric.net"), scol, hr);
             } else {
                 c.textCentered("…", ix + iw / 2, sy + sh / 2 - 3, Theme.MUTED, 0.7f);
             }
@@ -217,8 +220,8 @@ public final class MapPanel {
         l.add(name);
         l.add((s.isRoot() ? GridViews.stateLabel(s) : GridViews.t("gridwatch.priority.short", s.priority) + " · " + GridViews.stateLabel(s)));
         l.add(GridViews.t("gridwatch.metric.net") + ": " + (net > 0 ? "+" : "") + Units.rate(net));
-        l.add(GridViews.t("gridwatch.stat.production") + ": " + Units.rate(s.subProduction) + " · " + GridViews.t("gridwatch.stat.consumption") + ": " + Units.rate(s.subConsumption));
-        if (!s.isRoot()) l.add(GridViews.t("gridwatch.stat.flow_in") + ": " + Units.rate(s.flowIn) + " · " + GridViews.t("gridwatch.stat.flow_out") + ": " + Units.rate(s.flowOut));
+        l.add(GridViews.t("gridwatch.stat.production") + ": " + Units.rate(s.production) + " · " + GridViews.t("gridwatch.stat.consumption") + ": " + Units.rate(s.consumption));
+        if (s.flowIn >= 0.05f || s.flowOut >= 0.05f) l.add(GridViews.t("gridwatch.stat.flow_in") + ": " + Units.rate(s.flowIn) + " · " + GridViews.t("gridwatch.stat.flow_out") + ": " + Units.rate(s.flowOut));
         l.add(GridViews.t("gridwatch.map.click_hint"));
         return l.toArray(String[]::new);
     }

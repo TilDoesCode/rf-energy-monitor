@@ -1,7 +1,9 @@
 package dev.gridwatch.client.view;
 
 import dev.gridwatch.client.Canvas;
+import dev.gridwatch.client.GridViews;
 import dev.gridwatch.client.Theme;
+import dev.gridwatch.logic.Units;
 
 /** Small drawing building blocks shared by the map and the display modes. */
 public final class Widgets {
@@ -93,6 +95,30 @@ public final class Widgets {
             ly = vy;
         }
         c.disc(lx, ly, lineW * 1.4f, argb, Canvas.L_MARK);
+    }
+
+    /** Crosshair and value tooltip over a sparkline drawn with {@link #sparkline} while the mouse is over it. */
+    public static void sparklineHover(Canvas c, float[] data, float x, float y, float w, float h, float min, float max, String label, int argb,
+                                      dev.gridwatch.logic.HistoryRange range) {
+        float mx = GridViews.hoverX, my = GridViews.hoverY;
+        int n = data.length;
+        if (Float.isNaN(mx) || n < 2 || max <= min || mx < x || mx > x + w || my < y || my > y + h) return;
+        int i = Math.round((mx - x) / w * (n - 1));
+        float vx = x + w * i / (n - 1f);
+        float vy = y + h * (max - Math.max(min, Math.min(max, data[i]))) / (max - min);
+        c.rect(vx - 0.4f, y, vx + 0.4f, y + h, Theme.alpha(Theme.TEXT, 0x90), Canvas.L_MARK);
+        c.disc(vx, vy, 1.8f, argb, Canvas.L_TEXT);
+        int ago = (n - 1 - i) * range.secondsPerPoint;
+        String[] lines = {ago == 0 ? GridViews.t("gridwatch.range.now") : GridViews.t("gridwatch.graph.ago", GridViews.duration(ago)),
+                label + ": " + Units.rate(data[i])};
+        float tw = Math.max(c.textWidth(lines[0], 0.6f), c.textWidth(lines[1], 0.6f));
+        float bw = tw + 6, bh = 17;
+        float bx = vx + 4 + bw > x + w ? vx - 4 - bw : vx + 4;
+        float by = Math.max(y - bh, my - bh - 2);
+        c.rect(bx, by, bx + bw, by + bh, 0xF0101418, Canvas.L_TEXT);
+        c.frame(bx, by, bx + bw, by + bh, 0.6f, Theme.BORDER, Canvas.L_TEXT);
+        c.text(lines[0], bx + 3, by + 2, Theme.MUTED, 0.6f);
+        c.text(lines[1], bx + 3, by + 9, argb, 0.6f);
     }
 
     public static void battery(Canvas c, float x, float y, float w, float h, int argb) {

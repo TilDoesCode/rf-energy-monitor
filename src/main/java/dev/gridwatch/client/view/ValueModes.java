@@ -96,11 +96,11 @@ public final class ValueModes {
     public static void tank(Canvas c, ModeContext m, float x, float y, float w, float h) {
         SegmentStat s = m.focus();
         float p = pad(w, h);
-        float fill = s.subFill();
+        float fill = s.fill();
         boolean none = Float.isNaN(fill);
         int col = Metrics.fillColor(fill);
         String pct = none ? "—" : String.format(Locale.ROOT, fill >= 99.95f || fill < 10 ? "%.1f%%" : "%.0f%%", fill);
-        String amount = none ? GridViews.t("gridwatch.stat.no_storage") : Units.compact(s.subStored) + " / " + Units.energy(s.subCapacity);
+        String amount = none ? GridViews.t("gridwatch.stat.no_storage") : Units.compact(s.stored) + " / " + Units.energy(s.capacity);
         Metrics.Runtime rt = Metrics.runtime(m.snap(), s);
         String eta = switch (rt.kind()) {
             case EMPTY -> GridViews.t("gridwatch.tank.empty_in", Widgets.duration(rt.seconds()));
@@ -188,11 +188,11 @@ public final class ValueModes {
     public static void balance(Canvas c, ModeContext m, float x, float y, float w, float h) {
         SegmentStat s = m.focus();
         float p = pad(w, h);
-        float prod = s.subProduction, cons = s.subConsumption, net = prod - cons;
+        float prod = s.production + s.flowIn, cons = s.consumption + s.flowOut, net = prod - cons;
         float max = Math.max(1, Math.max(prod, cons));
         String netText = (net > 0 ? "+" : "") + Units.compact(net);
         int netCol = Math.abs(net) < 0.5f ? Theme.TEXT : net > 0 ? Theme.PRODUCTION : Theme.CONSUMPTION;
-        String lp = GridViews.t("gridwatch.stat.production"), lc = GridViews.t("gridwatch.stat.consumption"), ln = GridViews.t("gridwatch.metric.net") + m.focusSuffix();
+        String lp = GridViews.t(s.flowIn >= 0.05f ? "gridwatch.stat.supply" : "gridwatch.stat.production"), lc = GridViews.t(s.flowOut >= 0.05f ? "gridwatch.stat.demand" : "gridwatch.stat.consumption"), ln = GridViews.t("gridwatch.metric.net") + m.focusSuffix();
         if (w / h >= 1.4f) {
             float bw = w * 0.62f - 2 * p;
             float rowH = (h - 2 * p) / 2;
@@ -286,7 +286,7 @@ public final class ValueModes {
         hourglass(c, x + p, y + p, 8 * ls, Theme.MUTED);
         c.text(t.text(), x + p + 8 * ls * 1.4f, y + p, Theme.MUTED, t.scale());
         float barH = Math.max(1, h * 0.035f);
-        float fill = s.subFill();
+        float fill = s.fill();
         float sub = ls * 1.05f;
         float top = y + p + 9 * ls + p * 0.4f, bottom = y + h - p - barH - p * 0.5f - 9 * sub - p * 0.3f;
         float bs = Widgets.fitScale(c, big, w - 2 * p, (bottom - top) * 0.78f, 40);

@@ -71,6 +71,22 @@ public final class Payloads {
         }
     }
 
+    public record SegmentOverride(BlockPos controller, BlockPos partition, int mode) implements CustomPacketPayload {
+        public static final Type<SegmentOverride> TYPE = typeOf("segment_override");
+        public static final StreamCodec<FriendlyByteBuf, SegmentOverride> CODEC = StreamCodec.of(
+                (b, p) -> {
+                    b.writeBlockPos(p.controller);
+                    b.writeBlockPos(p.partition);
+                    b.writeByte(p.mode);
+                },
+                b -> new SegmentOverride(b.readBlockPos(), b.readBlockPos(), b.readByte()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public record PartitionRule(BlockPos controller, BlockPos partition, int mode, int a, int b, boolean invert, int maxRate) implements CustomPacketPayload {
         public static final Type<PartitionRule> TYPE = typeOf("partition_rule");
         public static final StreamCodec<FriendlyByteBuf, PartitionRule> CODEC = StreamCodec.of(

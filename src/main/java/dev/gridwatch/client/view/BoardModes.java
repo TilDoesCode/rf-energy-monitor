@@ -111,7 +111,7 @@ public final class BoardModes {
         SegmentStat root = snap.root();
         if (root == null) return out;
         if (snap.hasController && snap.shedFrom < 5) out.add(new Alert(2, GridViews.t("gridwatch.alert.shedding", snap.shedFrom)));
-        float fill = root.subFill();
+        float fill = root.fill();
         if (!Float.isNaN(fill) && fill < 10) out.add(new Alert(2, GridViews.t("gridwatch.alert.storage_low", String.format(Locale.ROOT, "%.0f%%", fill))));
         Metrics.Runtime rt = Metrics.runtime(snap, root);
         if (rt.kind() == Metrics.RunKind.EMPTY && rt.seconds() < 1800) out.add(new Alert(1, GridViews.t("gridwatch.alert.empty_soon", Widgets.duration(rt.seconds()))));
@@ -124,6 +124,7 @@ public final class BoardModes {
                 case SegmentStat.RULE_OFF -> out.add(new Alert(0, GridViews.t("gridwatch.alert.rule_off", n)));
                 case SegmentStat.REDSTONE_OFF -> out.add(new Alert(0, GridViews.t("gridwatch.alert.redstone_off", n)));
                 case SegmentStat.MANUAL_OFF -> out.add(new Alert(0, GridViews.t("gridwatch.alert.manual_off", n)));
+                case SegmentStat.FORCED_OFF -> out.add(new Alert(0, GridViews.t("gridwatch.alert.forced_off", n)));
                 default -> {
                 }
             }

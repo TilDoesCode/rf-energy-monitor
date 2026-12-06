@@ -13,6 +13,8 @@ public final class Theme {
     public static final int CONSUMPTION = 0xFFE0645A;
     public static final int STORAGE = 0xFF3FA7D6;
     public static final int FLOW = 0xFFC9A0F0;
+    public static final int INFLOW = 0xFF4FD6C2;
+    public static final int OUTFLOW = 0xFFC9A0F0;
     public static final int WARN = 0xFFE8C14A;
     public static final int OFF = 0xFFB04848;
 

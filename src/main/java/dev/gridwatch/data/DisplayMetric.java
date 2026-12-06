@@ -2,7 +2,7 @@ package dev.gridwatch.data;
 
 /** Number shown by the big-value style display modes. */
 public enum DisplayMetric {
-    NET, PRODUCTION, CONSUMPTION, STORED, FILL, FLOW;
+    NET, PRODUCTION, CONSUMPTION, STORED, FILL, FLOW, INFLOW, OUTFLOW;
 
     public static DisplayMetric byId(int id) {
         DisplayMetric[] v = values();

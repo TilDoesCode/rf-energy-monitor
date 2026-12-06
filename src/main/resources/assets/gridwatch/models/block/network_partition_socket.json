@@ -1,0 +1,64 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "gridwatch:block/steel_plate",
+    "port": "gridwatch:block/port",
+    "steel_plate": "gridwatch:block/steel_plate",
+    "partition_frame": "gridwatch:block/partition_frame"
+  },
+  "elements": [
+    {
+      "from": [4, 4, 0],
+      "to": [12, 12, 1],
+      "faces": {
+        "north": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#port",
+          "cullface": "north"
+        },
+        "south": {
+          "uv": [4, 4, 12, 12],
+          "texture": "#steel_plate"
+        },
+        "east": {
+          "uv": [15, 4, 16, 12],
+          "texture": "#steel_plate"
+        },
+        "west": {
+          "uv": [0, 4, 1, 12],
+          "texture": "#steel_plate"
+        },
+        "up": {
+          "uv": [4, 0, 12, 1],
+          "texture": "#steel_plate"
+        },
+        "down": {
+          "uv": [4, 15, 12, 16],
+          "texture": "#steel_plate"
+        }
+      }
+    },
+    {
+      "from": [6, 6, 1],
+      "to": [10, 10, 5],
+      "faces": {
+        "east": {
+          "uv": [11, 6, 15, 10],
+          "texture": "#partition_frame"
+        },
+        "west": {
+          "uv": [1, 6, 5, 10],
+          "texture": "#partition_frame"
+        },
+        "up": {
+          "uv": [6, 1, 10, 5],
+          "texture": "#partition_frame"
+        },
+        "down": {
+          "uv": [6, 11, 10, 15],
+          "texture": "#partition_frame"
+        }
+      }
+    }
+  ]
+}

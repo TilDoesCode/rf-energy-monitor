@@ -42,6 +42,8 @@ public class PartitionBlockEntity extends BlockEntity {
     private ScheduleRule rule = ScheduleRule.ALWAYS;
     private int redstoneMode = RS_OFF_WHEN_POWERED;
     private int maxRate;
+    /** Controller override of the subnet: 0 = automatic, 1 = forced on, 2 = forced off. */
+    private int override;
     private long configStamp;
     @Nullable
     private Direction upstreamFace;
@@ -183,7 +185,7 @@ public class PartitionBlockEntity extends BlockEntity {
 
     public boolean sameConfig(PartitionBlockEntity o) {
         return name.equals(o.name) && priority == o.priority && color == o.color && manualOn == o.manualOn && directionMode == o.directionMode
-                && redstoneMode == o.redstoneMode && rule.equals(o.rule) && maxRate == o.maxRate;
+                && redstoneMode == o.redstoneMode && rule.equals(o.rule) && maxRate == o.maxRate && override == o.override;
     }
 
     /** Takes over the subnet settings of the group leader (parallel feeds share one configuration). */
@@ -196,6 +198,7 @@ public class PartitionBlockEntity extends BlockEntity {
         redstoneMode = o.redstoneMode;
         rule = o.rule;
         maxRate = o.maxRate;
+        override = o.override;
         configStamp = o.configStamp;
         sync();
     }
@@ -393,6 +396,17 @@ public class PartitionBlockEntity extends BlockEntity {
         return maxRate;
     }
 
+    public int override() {
+        return override;
+    }
+
+    public void setOverride(int mode) {
+        override = Math.max(0, Math.min(2, mode));
+        stamp();
+        sync();
+        edited();
+    }
+
     public String name() {
         return name;
     }
@@ -459,6 +473,7 @@ public class PartitionBlockEntity extends BlockEntity {
         if (upstreamFace != null) tag.putInt("up", upstreamFace.ordinal());
         tag.putInt("rsMode", redstoneMode);
         tag.putInt("maxRate", maxRate);
+        tag.putInt("override", override);
         tag.putLong("stamp", configStamp);
     }
 
@@ -474,6 +489,7 @@ public class PartitionBlockEntity extends BlockEntity {
         upstreamFace = tag.contains("up") ? Direction.from3DDataValue(tag.getInt("up")) : null;
         if (tag.contains("rsMode")) redstoneMode = tag.getInt("rsMode");
         maxRate = tag.getInt("maxRate");
+        override = tag.getInt("override");
         configStamp = tag.getLong("stamp");
         if (tag.contains("rs")) {
             redstone = tag.getInt("rs");

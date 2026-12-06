@@ -38,6 +38,7 @@ public final class ModNetwork {
         r.playToServer(Payloads.Subscribe.TYPE, Payloads.Subscribe.CODEC, ModNetwork::onSubscribe);
         r.playToServer(Payloads.PartitionConfig.TYPE, Payloads.PartitionConfig.CODEC, ModNetwork::onPartitionConfig);
         r.playToServer(Payloads.PartitionRule.TYPE, Payloads.PartitionRule.CODEC, ModNetwork::onPartitionRule);
+        r.playToServer(Payloads.SegmentOverride.TYPE, Payloads.SegmentOverride.CODEC, ModNetwork::onSegmentOverride);
         r.playToServer(Payloads.ControllerConfig.TYPE, Payloads.ControllerConfig.CODEC, ModNetwork::onControllerConfig);
         r.playToServer(Payloads.DisplayConfig.TYPE, Payloads.DisplayConfig.CODEC, ModNetwork::onDisplayConfig);
         r.playToServer(Payloads.AnalyzerQuery.TYPE, Payloads.AnalyzerQuery.CODEC, ModNetwork::onAnalyzerQuery);
@@ -98,6 +99,16 @@ public final class ModNetwork {
         if (level != null && level.getBlockEntity(p.pos()) instanceof PartitionBlockEntity be) {
             be.configure(p.name(), p.priority(), p.color(), p.on(), p.direction(), p.redstoneMode());
         }
+    }
+
+    private static void onSegmentOverride(Payloads.SegmentOverride p, IPayloadContext ctx) {
+        ServerLevel level = nearOrLinked(ctx, p.controller());
+        if (level == null || !(level.getBlockEntity(p.controller()) instanceof ControllerBlockEntity)) return;
+        GridInstance grid = GridManager.get(level, p.controller());
+        GlobalPos part = GlobalPos.of(level.dimension(), p.partition());
+        if (!grid.topology().partitions.containsKey(part)) return;
+        PartitionBlockEntity pbe = grid.partition(part);
+        if (pbe != null) pbe.setOverride(p.mode());
     }
 
     private static void onPartitionRule(Payloads.PartitionRule p, IPayloadContext ctx) {

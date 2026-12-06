@@ -40,6 +40,11 @@ public final class Segment {
     public int subProducers, subConsumers, subStorages;
     public long subStored, subCapacity;
     public double subProduction, subConsumption;
+    // buffer breakdown of stored/capacity: storage blocks, generator buffers, cable buffers
+    public long storageStored, storageCapacity, genStored, genCapacity, cableStored, cableCapacity;
+    public long subStorageStored, subStorageCapacity;
+    /** Measured transfers with other segments: counterpart index -> {into this segment, out of it} in FE/t. */
+    public final java.util.Map<Integer, double[]> exchange = new java.util.HashMap<>();
 
     void copyMetrics(Segment o) {
         producers = o.producers;
@@ -60,6 +65,14 @@ public final class Segment {
         subCapacity = o.subCapacity;
         subProduction = o.subProduction;
         subConsumption = o.subConsumption;
+        storageStored = o.storageStored;
+        storageCapacity = o.storageCapacity;
+        genStored = o.genStored;
+        genCapacity = o.genCapacity;
+        cableStored = o.cableStored;
+        cableCapacity = o.cableCapacity;
+        subStorageStored = o.subStorageStored;
+        subStorageCapacity = o.subStorageCapacity;
     }
 
     Segment(int index) {

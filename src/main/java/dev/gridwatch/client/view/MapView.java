@@ -209,13 +209,13 @@ public final class MapView {
         int netCol = Math.abs(net) < 0.5f ? Theme.TEXT : net > 0 ? Theme.PRODUCTION : Theme.CONSUMPTION;
         String name = snap.gridName.isEmpty() ? GridViews.t("gridwatch.segment.root") : snap.gridName;
         String netText = (net > 0 ? "+" : "") + Units.compact(net);
-        float fill = s.subFill();
+        float fill = s.fill();
         switch (v) {
             case FULL -> {
                 Widgets.Fitted n = Widgets.fitName(c, name, w - 16, 0.8f, 0.6f);
                 c.textCentered(n.text(), x + w / 2, y + 5, Theme.TEXT, n.scale());
                 valueWithUnit(c, netText, "FE/t", x + w / 2, y + 20, Math.min(1.7f, (w - 14) / Math.max(1, c.textWidth(netText + " FE/t", 1))), netCol);
-                String prod = Units.compact(s.subProduction), cons = Units.compact(s.subConsumption);
+                String prod = Units.compact(s.production), cons = Units.compact(s.consumption + s.flowOut);
                 float pw = c.textWidth(prod, 0.6f) + c.textWidth(cons, 0.6f) + 26;
                 float px = x + w / 2 - pw / 2;
                 Widgets.trendArrow(c, px + 2.5f, y + 44.2f, 5, 1, Theme.PRODUCTION, Canvas.L_MARK);
@@ -294,7 +294,7 @@ public final class MapView {
                 String barLabel;
                 int barCol;
                 if (s.maxRate > 0) {
-                    frac = s.subConsumption / s.maxRate;
+                    frac = s.flowIn / s.maxRate;
                     barLabel = GridViews.t("gridwatch.map.of_limit", Math.round(frac * 100) + "%", Units.compact(s.maxRate));
                     barCol = frac >= 0.95f ? Theme.ACCENT : Theme.CONSUMPTION;
                 } else {
