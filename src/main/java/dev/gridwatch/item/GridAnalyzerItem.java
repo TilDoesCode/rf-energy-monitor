@@ -103,5 +103,6 @@ public class GridAnalyzerItem extends Item {
         tooltip.add(Component.translatable("gridwatch.analyzer.tooltip.3").withStyle(ChatFormatting.DARK_GRAY));
         tooltip.add(Component.translatable("gridwatch.analyzer.tooltip.4").withStyle(ChatFormatting.DARK_GRAY));
         tooltip.add(Component.translatable("gridwatch.analyzer.tooltip.5").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("gridwatch.analyzer.tooltip.6").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

@@ -82,7 +82,7 @@ public class DisplayBlockEntity extends BlockEntity {
                     && (target.getBlockEntity(link.pos()) instanceof MonitorBlockEntity || target.getBlockEntity(link.pos()) instanceof ControllerBlockEntity)) {
                 GridInstance grid = GridManager.get(target, link.pos());
                 DisplayView v = settings.displayView();
-                snap = grid.snapshot(v.usesFocus() ? settings.focus() : 0, settings.range(), false);
+                snap = grid.snapshot(v.usesFocus() ? settings.focus() : dev.gridwatch.data.SegmentStat.ALL_ID, settings.range(), false);
                 if (settings.needsTopConsumers()) grid.addTopConsumers(snap, 8);
             }
         }

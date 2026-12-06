@@ -100,14 +100,17 @@ public class MonitorScreen extends BaseGridScreen {
             bx -= 74;
             addRenderableWidget(Button.builder(Component.translatable("gridwatch.map.fit"), b -> map.fit()).bounds(bx, by, 70, 16).build());
         }
-        if (focus != 0 && tab <= DEVICES && tab != MAP) {
-            bx -= 74;
-            addRenderableWidget(Button.builder(Component.translatable("gridwatch.button.whole_grid"), b -> {
-                focus = 0;
-                rebuildWidgets();
-                subscribe();
-            }).bounds(bx, by, 70, 16).build());
-        }
+    }
+
+    protected final NetDropdown nets = new NetDropdown();
+
+    public NetDropdown netDropdown() {
+        return nets;
+    }
+
+    /** Tabs that show the network dropdown in the header. */
+    protected boolean showsDropdown() {
+        return tab == OVERVIEW || tab == GRAPHS || tab == DEVICES;
     }
 
     @Override
@@ -120,6 +123,8 @@ public class MonitorScreen extends BaseGridScreen {
             return;
         }
         SegmentStat seg = snap.focus();
+        GridViews.wholeInfo(snap);
+        if (!showsDropdown()) nets.hide();
         footer(c, snap);
         switch (tab) {
             case OVERVIEW -> {
@@ -155,12 +160,14 @@ public class MonitorScreen extends BaseGridScreen {
         }
     }
 
-    /** Space kept free at the right of segment headers for controls of subclasses. */
+    /** Space kept free at the right of segment headers for the dropdown and controls of subclasses. */
     protected float headerReserve(SegmentStat seg) {
-        return 0;
+        return showsDropdown() ? NetDropdown.W + 6 : 0;
     }
 
     protected void headerExtras(GuiCanvas c, SegmentStat seg, float right, float y, int mx, int my) {
+        GridSnapshot snap = snapshot();
+        if (showsDropdown() && snap != null) nets.drawButton(c, snap, focus, right, y + 1, mx, my);
     }
 
     private void subnetDetails(GuiCanvas c, SegmentStat s, float x, float y, float w) {
@@ -222,6 +229,10 @@ public class MonitorScreen extends BaseGridScreen {
 
     @Override
     protected void renderOverlay(GuiCanvas c, int mx, int my) {
+        if (nets.isOpen()) {
+            nets.drawList(c, snapshot(), focus, mx, my);
+            return;
+        }
         if (tab == DEVICES && pendingTooltip != null) tooltipBox(c, pendingTooltip, mx + 8, my + 4);
         if (tab == MAP) {
             GridSnapshot snap = snapshot();
@@ -248,6 +259,12 @@ public class MonitorScreen extends BaseGridScreen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        GridSnapshot ds = snapshot();
+        if (ds != null && ds.whole() != null && (nets.isOpen() || nets.hitsButton(mx, my))) {
+            long picked = nets.click(ds, mx, my);
+            if (picked != Long.MIN_VALUE && picked != focus) setFocus(picked);
+            return true;
+        }
         if (super.mouseClicked(mx, my, button)) return true;
         GridSnapshot snap = snapshot();
         if (snap == null) return false;
@@ -278,6 +295,7 @@ public class MonitorScreen extends BaseGridScreen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        if (nets.scrolled(mx, my, sy)) return true;
         if (tab == MAP && map.mouseScrolled(mx, my, sy)) return true;
         if (tab == DEVICES) {
             scroll -= (int) Math.signum(sy) * 3;

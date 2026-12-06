@@ -207,4 +207,57 @@ public final class Payloads {
             return TYPE;
         }
     }
+
+    public record XrayRequest(boolean on) implements CustomPacketPayload {
+        public static final Type<XrayRequest> TYPE = typeOf("xray_request");
+        public static final StreamCodec<FriendlyByteBuf, XrayRequest> CODEC = StreamCodec.of((b, p) -> b.writeBoolean(p.on), b -> new XrayRequest(b.readBoolean()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record XrayResult(BlockPos center, int radius, java.util.List<dev.gridwatch.grid.XrayScanner.Net> nets,
+                             java.util.List<dev.gridwatch.grid.XrayScanner.Entry> entries) implements CustomPacketPayload {
+        public static final Type<XrayResult> TYPE = typeOf("xray_result");
+        public static final StreamCodec<FriendlyByteBuf, XrayResult> CODEC = StreamCodec.of((b, p) -> {
+            b.writeBlockPos(p.center);
+            b.writeByte(p.radius);
+            b.writeVarInt(p.nets.size());
+            for (var n : p.nets) {
+                b.writeInt(n.color());
+                b.writeUtf(n.name(), 64);
+                b.writeBoolean(n.off());
+                b.writeBoolean(n.untracked());
+            }
+            b.writeVarInt(p.entries.size());
+            for (var e : p.entries) {
+                b.writeByte(e.pos().getX() - p.center.getX());
+                b.writeByte(e.pos().getY() - p.center.getY());
+                b.writeByte(e.pos().getZ() - p.center.getZ());
+                b.writeByte(e.kind() | e.flags() << 4);
+                b.writeVarInt(e.net());
+            }
+        }, b -> {
+            BlockPos c = b.readBlockPos();
+            int r = b.readByte();
+            int nn = Math.min(b.readVarInt(), 512);
+            java.util.List<dev.gridwatch.grid.XrayScanner.Net> nets = new java.util.ArrayList<>();
+            for (int i = 0; i < nn; i++) nets.add(new dev.gridwatch.grid.XrayScanner.Net(b.readInt(), b.readUtf(64), b.readBoolean(), b.readBoolean()));
+            int ne = Math.min(b.readVarInt(), 8192);
+            java.util.List<dev.gridwatch.grid.XrayScanner.Entry> entries = new java.util.ArrayList<>();
+            for (int i = 0; i < ne; i++) {
+                BlockPos p = c.offset(b.readByte(), b.readByte(), b.readByte());
+                int kf = b.readByte() & 0xFF;
+                entries.add(new dev.gridwatch.grid.XrayScanner.Entry(p, (byte) (kf & 15), (byte) (kf >> 4), b.readVarInt()));
+            }
+            return new XrayResult(c, r, nets, entries);
+        });
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
 }

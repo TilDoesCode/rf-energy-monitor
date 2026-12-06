@@ -118,6 +118,10 @@ public final class DemoDirector {
     private static void planSteps(Minecraft mc) {
         steps.clear();
         BaseGridScreen.suppressHover = true;
+        if (Boolean.getBoolean("gridwatch.demo.v05")) {
+            planV05(mc);
+            return;
+        }
         if (Boolean.getBoolean("gridwatch.demo.v04")) {
             planV04(mc);
             return;
@@ -361,6 +365,53 @@ public final class DemoDirector {
         tp(19.4, 0.0, -4.8, 46, 25);
         wait(40);
         shot("87_lever_side");
+        steps.add(mc::stop);
+    }
+
+    /** Shots for the whole-grid overview with the network dropdown and the analyzer's X-ray view. */
+    private static void planV05(Minecraft mc) {
+        wait(260);
+        tp(1.5, 1, 3.5, 180, 20);
+        screen(() -> new MonitorScreen(DemoBuilder.monitor));
+        wait(40);
+        shot("90_overview_all");
+        act(() -> ((MonitorScreen) mc.screen).netDropdown().openForDemo());
+        wait(10);
+        shot("91_dropdown_open");
+        act(() -> ((MonitorScreen) mc.screen).netDropdown().close());
+        act(() -> focusByName("Erzverarbeitung"));
+        wait(50);
+        shot("92_overview_subnet");
+        act(() -> current().setFocus(SegmentStat.ALL_ID));
+        act(() -> current().selectTab(3));
+        wait(50);
+        shot("93_graphs_all");
+        act(() -> current().selectTab(2));
+        wait(40);
+        shot("94_subnets_all");
+        screen(() -> new ControllerScreen(DemoBuilder.controller));
+        act(() -> focusByName("Mobfarm"));
+        wait(50);
+        shot("95_controller_subnet");
+        act(() -> mc.setScreen(null));
+        act(() -> {
+            ItemStack analyzer = new ItemStack(ModRegistry.GRID_ANALYZER.get());
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> server.getPlayerList().getPlayers().get(0).setItemInHand(InteractionHand.MAIN_HAND, analyzer));
+        });
+        tp(9.5, 1.5, 9.5, 180, 14);
+        act(() -> mc.options.keyShift.setDown(true));
+        wait(80);
+        shot("96_xray_wall");
+        tp(9.5, 0.6, 7.5, 180, 30);
+        wait(60);
+        shot("97_xray_target_through_wall");
+        tp(6.5, 6.0, 9.5, 160, 38);
+        wait(60);
+        shot("98_xray_overview");
+        act(() -> mc.options.keyShift.setDown(false));
+        wait(20);
+        shot("99_no_xray");
         steps.add(mc::stop);
     }
 

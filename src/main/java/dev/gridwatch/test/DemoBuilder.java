@@ -151,6 +151,9 @@ public final class DemoBuilder {
         wallDisplay = o.offset(14, 2, 7);
         bigGrid(l, o);
         sizeWall(l, o);
+        if (Boolean.getBoolean("gridwatch.demo.v05")) {
+            for (int x = 2; x <= 16; x++) for (int y = -1; y <= 3; y++) l.setBlock(o.offset(x, y, 4), Blocks.STONE_BRICKS.defaultBlockState(), 2);
+        }
         set(l, o.offset(21, 0, 4), cable);
         set(l, o.offset(22, 0, 4), cable);
         hidden(l, o.offset(21, -1, 4), TestBlocks.GENERATOR.get(), 120, 0.2f);

@@ -34,12 +34,14 @@ public final class ClientSetup {
 
         @SubscribeEvent
         public static void tick(ClientTickEvent.Post event) {
+            XrayView.clientTick();
             AnalyzerHud.clientTick();
         }
 
         @SubscribeEvent
         public static void renderLevel(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
             BypassHighlighter.render(event);
+            XrayView.render(event);
         }
 
         @SubscribeEvent

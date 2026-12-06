@@ -36,6 +36,10 @@ public final class ClientHooks {
         ClientData.put(p.pos(), p.snapshot());
     }
 
+    public static void onXray(Payloads.XrayResult p) {
+        XrayView.onResult(p);
+    }
+
     public static void onAnalyzerInfo(Payloads.AnalyzerInfo p) {
         ClientData.analyzer = p;
         ClientData.analyzerTime = System.currentTimeMillis();

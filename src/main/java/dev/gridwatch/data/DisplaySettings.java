@@ -8,7 +8,7 @@ public record DisplaySettings(int view, long focus, int range, int metric, int h
     public static final int HEADER_AUTO = 0, HEADER_ON = 1, HEADER_OFF = 2;
     public static final int[] INTERVALS = {5, 10, 20, 30};
     public static final int DEFAULT_CAROUSEL = bit(DisplayView.BIG_VALUE) | bit(DisplayView.VALUE_TREND) | bit(DisplayView.TANK) | bit(DisplayView.STATUS_BOARD);
-    public static final DisplaySettings DEFAULT = new DisplaySettings(DisplayView.OVERVIEW.ordinal(), 0, 0, 0, HEADER_AUTO, DEFAULT_CAROUSEL, 10);
+    public static final DisplaySettings DEFAULT = new DisplaySettings(DisplayView.OVERVIEW.ordinal(), SegmentStat.ALL_ID, 0, 0, HEADER_AUTO, DEFAULT_CAROUSEL, 10);
 
     public DisplaySettings {
         view = DisplayView.byId(view).ordinal();
@@ -94,10 +94,13 @@ public record DisplaySettings(int view, long focus, int range, int metric, int h
         tag.putInt("header", header);
         tag.putInt("carousel", carousel);
         tag.putInt("interval", interval);
+        tag.putInt("fv", 2);
     }
 
     public static DisplaySettings load(CompoundTag tag) {
-        return new DisplaySettings(tag.getInt("view"), tag.getLong("focus"), tag.getInt("range"), tag.getInt("metric"), tag.getInt("header"),
+        long focus = tag.getLong("focus");
+        if (tag.getInt("fv") < 2 && focus == 0) focus = SegmentStat.ALL_ID;
+        return new DisplaySettings(tag.getInt("view"), focus, tag.getInt("range"), tag.getInt("metric"), tag.getInt("header"),
                 tag.contains("carousel") ? tag.getInt("carousel") : DEFAULT_CAROUSEL, tag.contains("interval") ? tag.getInt("interval") : 10);
     }
 

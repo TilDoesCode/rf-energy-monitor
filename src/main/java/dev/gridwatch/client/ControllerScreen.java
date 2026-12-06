@@ -187,14 +187,19 @@ public class ControllerScreen extends MonitorScreen {
 
     @Override
     protected float headerReserve(SegmentStat seg) {
-        return seg.isRoot() || seg.partitionPos == null ? 0 : OverrideSwitch.width() + 6;
+        return super.headerReserve(seg) + (hasSwitch(seg) ? OverrideSwitch.width() + 6 : 0);
+    }
+
+    private static boolean hasSwitch(SegmentStat seg) {
+        return !seg.isRoot() && seg.partitionPos != null;
     }
 
     @Override
     protected void headerExtras(GuiCanvas c, SegmentStat seg, float right, float y, int mx, int my) {
-        if (headerReserve(seg) <= 0) return;
+        super.headerExtras(c, seg, right, y, mx, my);
+        if (!hasSwitch(seg)) return;
         switchSeg = seg;
-        switchHits = OverrideSwitch.draw(c, right, y + 1, seg.override, mx, my);
+        switchHits = OverrideSwitch.draw(c, right - super.headerReserve(seg), y + 1, seg.override, mx, my);
     }
 
     @Override
@@ -324,7 +329,7 @@ public class ControllerScreen extends MonitorScreen {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
-        int mode = OverrideSwitch.hit(switchHits, mx, my);
+        int mode = nets.isOpen() ? -1 : OverrideSwitch.hit(switchHits, mx, my);
         if (mode >= 0 && switchSeg != null && switchSeg.partitionPos != null) {
             PacketDistributor.sendToServer(new Payloads.SegmentOverride(pos, switchSeg.partitionPos, mode));
             switchSeg.override = mode;

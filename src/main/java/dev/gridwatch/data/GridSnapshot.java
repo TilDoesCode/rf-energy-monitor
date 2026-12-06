@@ -40,8 +40,63 @@ public final class GridSnapshot {
     }
 
     public SegmentStat segment(long id) {
+        if (id == SegmentStat.ALL_ID) return whole();
         for (SegmentStat s : segments) if (s.id == id) return s;
         return root();
+    }
+
+    private SegmentStat whole;
+
+    /** All segments summed up (own values add up to the whole grid); internal transfers count as in- and outflow alike. */
+    public SegmentStat whole() {
+        if (whole != null || segments.isEmpty()) return whole;
+        SegmentStat w = new SegmentStat();
+        SegmentStat r = root();
+        w.id = SegmentStat.ALL_ID;
+        w.parentId = -1;
+        w.name = gridName;
+        w.state = SegmentStat.ROOT;
+        w.color = r.color;
+        for (SegmentStat s : segments) {
+            w.producers += s.producers;
+            w.consumers += s.consumers;
+            w.storages += s.storages;
+            w.cables += s.cables;
+            w.others += s.others;
+            w.stored += s.stored;
+            w.capacity += s.capacity;
+            w.production += s.production;
+            w.consumption += s.consumption;
+            w.flowIn += s.flowIn;
+            w.storageStored += s.storageStored;
+            w.storageCapacity += s.storageCapacity;
+            w.genStored += s.genStored;
+            w.genCapacity += s.genCapacity;
+            w.cableStored += s.cableStored;
+            w.cableCapacity += s.cableCapacity;
+        }
+        w.flowOut = w.flowIn;
+        w.subProducers = w.producers;
+        w.subConsumers = w.consumers;
+        w.subStorages = w.storages;
+        w.subStored = w.stored;
+        w.subCapacity = w.capacity;
+        w.subProduction = w.production;
+        w.subConsumption = w.consumption;
+        whole = w;
+        return w;
+    }
+
+    /** Number of subnets that are currently switched off (any reason), and of all subnets. */
+    public int[] subnetCounts() {
+        int off = 0, all = 0;
+        for (SegmentStat s : segments) {
+            if (s.isRoot()) continue;
+            all++;
+            if (!s.fed || s.state == SegmentStat.MANUAL_OFF || s.state == SegmentStat.RULE_OFF || s.state == SegmentStat.SHED
+                    || s.state == SegmentStat.REDSTONE_OFF || s.state == SegmentStat.FORCED_OFF) off++;
+        }
+        return new int[]{off, all};
     }
 
     public SegmentStat focus() {

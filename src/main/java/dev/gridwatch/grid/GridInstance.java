@@ -48,6 +48,7 @@ public final class GridInstance {
     private long lastTouched;
     private boolean alive = true;
     private final Map<Long, SegmentHistory> histories = new HashMap<>();
+    private final SegmentHistory wholeHistory = new SegmentHistory();
     private final Map<GlobalPos, long[]> partitionBase = new HashMap<>();
     private int shedFrom = LoadShedder.NONE_SHED;
     private boolean balanceMode;
@@ -284,6 +285,7 @@ public final class GridInstance {
             h.inflow.add((float) s.flowIn);
             h.outflow.add((float) s.flowOut);
         }
+        recordWhole();
         histories.values().removeIf(h -> now - h.lastSeen > 72000);
         runController(now);
     }
@@ -298,6 +300,25 @@ public final class GridInstance {
             s.flowIn += e[0];
             s.flowOut += e[1];
         }
+    }
+
+    /** History of the whole grid: summed own values, storage of all segments and the energy moved between them. */
+    private void recordWhole() {
+        double prod = 0, cons = 0, moved = 0;
+        long stored = 0, cap = 0;
+        for (Segment s : topo.segments) {
+            prod += s.production;
+            cons += s.consumption;
+            moved += s.flowIn;
+            stored += s.stored;
+            cap += s.capacity;
+        }
+        wholeHistory.production.add((float) prod);
+        wholeHistory.consumption.add((float) cons);
+        wholeHistory.fill.add(cap > 0 ? (float) (stored * 100.0 / cap) : -1f);
+        wholeHistory.flow.add(0f);
+        wholeHistory.inflow.add((float) moved);
+        wholeHistory.outflow.add((float) moved);
     }
 
     private void aggregate(Segment s) {
@@ -447,6 +468,12 @@ public final class GridInstance {
         }
     }
 
+    public int segmentColor(Segment s) {
+        if (s.isRoot()) return 0xFFE8892B;
+        PartitionBlockEntity pbe = s.partition == null ? null : partition(s.partition);
+        return pbe == null ? 0xFFB0B8C4 : pbe.color();
+    }
+
     public String segmentName(Segment s) {
         if (s.isRoot()) {
             ControllerBlockEntity c = controller();
@@ -497,13 +524,14 @@ public final class GridInstance {
         snap.controlFill = (float) controlFill();
         snap.warnings.addAll(topo.warnings);
         for (Segment s : topo.ordered()) snap.segments.add(stat(s));
-        Segment focus = topo.byId(focusId);
+        boolean all = focusId == SegmentStat.ALL_ID && !topo.segments.isEmpty();
+        Segment focus = all ? topo.root() : topo.byId(focusId);
         if (focus == null && !topo.segments.isEmpty()) focus = topo.root();
         HistoryRange range = HistoryRange.byId(rangeId);
         snap.range = range.ordinal();
         if (focus != null) {
-            snap.focusId = focus.id();
-            SegmentHistory h = histories.get(focus.id());
+            snap.focusId = all ? SegmentStat.ALL_ID : focus.id();
+            SegmentHistory h = all ? wholeHistory : histories.get(focus.id());
             if (h != null) {
                 snap.production = h.production.get(range);
                 snap.consumption = h.consumption.get(range);
@@ -514,7 +542,7 @@ public final class GridInstance {
             }
             if (withDevices) {
                 List<DeviceNode> list = new ArrayList<>();
-                for (DeviceNode n : focus.devices) if (n.role != Role.CABLE && n.role != Role.GRIDWATCH) list.add(n);
+                for (DeviceNode n : all ? topo.nodes.values() : focus.devices) if (n.role != Role.CABLE && n.role != Role.GRIDWATCH) list.add(n);
                 list.sort(Comparator.comparingDouble((DeviceNode n) -> -(n.rateIn + n.rateOut)).thenComparingInt(n -> -n.capacity));
                 for (int i = 0; i < Math.min(256, list.size()); i++) {
                     DeviceNode n = list.get(i);
@@ -528,7 +556,7 @@ public final class GridInstance {
 
     /** Adds the n biggest consumers of the focused subtree (small payload for wall displays). */
     public void addTopConsumers(GridSnapshot snap, int n) {
-        Segment focus = topo.byId(snap.focusId);
+        Segment focus = snap.focusId == SegmentStat.ALL_ID && !topo.segments.isEmpty() ? topo.root() : topo.byId(snap.focusId);
         if (focus == null) return;
         int fi = topo.segments.indexOf(focus);
         List<DeviceNode> list = new ArrayList<>();

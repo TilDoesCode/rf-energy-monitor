@@ -83,6 +83,10 @@ public final class GridManager {
         }
     }
 
+    public static List<GridInstance> all() {
+        return java.util.Collections.unmodifiableList(INSTANCES);
+    }
+
     public static void clear() {
         INSTANCES.clear();
     }

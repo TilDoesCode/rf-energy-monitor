@@ -217,6 +217,11 @@ public class MixedModGameTests {
                     GridWatch.LOG.info("[GridWatch-IT] large network: {} nodes, {} consumers expected, root consumers {}, total scan+tick {} ms",
                             s.totalNodes, expectedConsumers, s.root().consumers, (System.nanoTime() - t1) / 1_000_000.0);
                     h.assertTrue(s.totalNodes > 700 && s.root().consumers == expectedConsumers, "nodes=" + s.totalNodes);
+                    dev.gridwatch.grid.XrayScanner.scan(h.getLevel(), h.absolutePos(new BlockPos(7, 6, 7)), 24, 3000);
+                    long x0 = System.nanoTime();
+                    var xr = dev.gridwatch.grid.XrayScanner.scan(h.getLevel(), h.absolutePos(new BlockPos(7, 6, 7)), 24, 3000);
+                    GridWatch.LOG.info("[GridWatch-IT] xray scan radius 24: {} entries in {} ms", xr.entries().size(), (System.nanoTime() - x0) / 1_000_000.0);
+                    h.assertTrue(xr.entries().size() > 500, "xray found " + xr.entries().size());
                     h.succeed();
                 });
             });

@@ -29,6 +29,8 @@ public final class AnalyzerHud {
     }
 
     static BlockPos target(Minecraft mc) {
+        BlockPos x = XrayView.target();
+        if (x != null) return x;
         HitResult hit = mc.hitResult;
         return hit instanceof BlockHitResult bh && hit.getType() == HitResult.Type.BLOCK ? bh.getBlockPos() : null;
     }
@@ -48,6 +50,7 @@ public final class AnalyzerHud {
     public static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || !holding(mc) || mc.screen != null) return;
+        XrayView.renderLegend(g);
         BlockPos pos = target(mc);
         Payloads.AnalyzerInfo info = ClientData.analyzer;
         if (pos == null || info == null || !info.pos().equals(pos) || !info.energy()) return;

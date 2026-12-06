@@ -140,9 +140,11 @@ public class DisplayScreen extends BaseGridScreen {
     private void cycleFocus(int dir) {
         GridSnapshot snap = previewSnapshot();
         if (snap == null || snap.segments.isEmpty()) return;
-        int i = 0;
-        for (int j = 0; j < snap.segments.size(); j++) if (snap.segments.get(j).id == cfg.focus()) i = j;
-        apply(cfg.withFocus(snap.segments.get(Math.floorMod(i + dir, snap.segments.size())).id));
+        java.util.List<Long> ids = new java.util.ArrayList<>();
+        ids.add(SegmentStat.ALL_ID);
+        for (SegmentStat s : snap.segments) ids.add(s.id);
+        int i = Math.max(0, ids.indexOf(cfg.focus()));
+        apply(cfg.withFocus(ids.get(Math.floorMod(i + dir, ids.size()))));
     }
 
     private void apply(DisplaySettings next) {
@@ -239,8 +241,8 @@ public class DisplayScreen extends BaseGridScreen {
             c.rect(x + 18, y, x + bw - 18, y + 16, Theme.PANEL, Canvas.L_PANEL);
             c.frame(x + 18, y, x + bw - 18, y + 16, 1, Theme.BORDER, Canvas.L_FILL);
             if (s != null) {
-                c.rect(x + 21, y + 4, x + 25, y + 12, s.isRoot() ? Theme.ACCENT : s.color, Canvas.L_LINE);
-                String label = GridViews.t("gridwatch.display.focus") + ": " + (s.isRoot() ? GridViews.t("gridwatch.display.whole_grid") : GridViews.name(s));
+                c.rect(x + 21, y + 4, x + 25, y + 12, s.isAll() ? Theme.TEXT : s.isRoot() ? Theme.ACCENT : s.color, Canvas.L_LINE);
+                String label = GridViews.t("gridwatch.display.focus") + ": " + GridViews.name(s);
                 c.text(c.fit(label, bw - 50, 0.7f), x + 29, y + 5, Theme.TEXT, 0.7f);
             }
             y += 19;

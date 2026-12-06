@@ -36,6 +36,8 @@ public final class ModNetwork {
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar r = event.registrar("2");
         r.playToServer(Payloads.Subscribe.TYPE, Payloads.Subscribe.CODEC, ModNetwork::onSubscribe);
+        r.playToServer(Payloads.XrayRequest.TYPE, Payloads.XrayRequest.CODEC, ModNetwork::onXray);
+        r.playToClient(Payloads.XrayResult.TYPE, Payloads.XrayResult.CODEC, (p, ctx) -> ClientHooks.onXray(p));
         r.playToServer(Payloads.PartitionConfig.TYPE, Payloads.PartitionConfig.CODEC, ModNetwork::onPartitionConfig);
         r.playToServer(Payloads.PartitionRule.TYPE, Payloads.PartitionRule.CODEC, ModNetwork::onPartitionRule);
         r.playToServer(Payloads.SegmentOverride.TYPE, Payloads.SegmentOverride.CODEC, ModNetwork::onSegmentOverride);
@@ -47,6 +49,24 @@ public final class ModNetwork {
     }
 
     @Nullable
+    private static final java.util.Map<java.util.UUID, Long> LAST_XRAY = new java.util.HashMap<>();
+    private static final int XRAY_MAX = 3000;
+
+    private static void onXray(Payloads.XrayRequest p, IPayloadContext ctx) {
+        if (!p.on() || !(ctx.player() instanceof ServerPlayer sp)) return;
+        boolean holding = sp.getMainHandItem().getItem() instanceof dev.gridwatch.item.GridAnalyzerItem
+                || sp.getOffhandItem().getItem() instanceof dev.gridwatch.item.GridAnalyzerItem;
+        if (!holding) return;
+        long now = sp.serverLevel().getGameTime();
+        Long last = LAST_XRAY.get(sp.getUUID());
+        if (last != null && now - last < 8 && now >= last) return;
+        LAST_XRAY.put(sp.getUUID(), now);
+        int radius = dev.gridwatch.Config.xrayRadius();
+        BlockPos center = sp.blockPosition();
+        var result = dev.gridwatch.grid.XrayScanner.scan(sp.serverLevel(), center, radius, XRAY_MAX);
+        ctx.reply(new Payloads.XrayResult(center, radius, result.nets(), result.entries()));
+    }
+
     private static ServerLevel near(IPayloadContext ctx, BlockPos pos) {
         if (!(ctx.player() instanceof ServerPlayer sp)) return null;
         ServerLevel level = sp.serverLevel();

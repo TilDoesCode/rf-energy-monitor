@@ -14,7 +14,7 @@ public abstract class BaseGridScreen extends Screen {
     protected final BlockPos pos;
     protected int left, top, w, h;
     protected int tab;
-    protected long focus;
+    protected long focus = dev.gridwatch.data.SegmentStat.ALL_ID;
     protected int range;
     private int ticks;
     protected float time;

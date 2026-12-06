@@ -8,6 +8,9 @@ public final class SegmentStat {
     public static final byte ON = 0, MANUAL_OFF = 1, RULE_OFF = 2, SHED = 3, ROOT = 4, REDSTONE_OFF = 5, LIMITED = 6,
             BYPASSED = 7, PEER_OFF = 8, UNFED = 9, FORCED_ON = 10, FORCED_OFF = 11;
 
+    /** Pseudo segment "whole grid": all segments summed up. */
+    public static final long ALL_ID = Long.MIN_VALUE + 1;
+
     public long id;
     public long parentId;
     public String name = "";
@@ -57,6 +60,10 @@ public final class SegmentStat {
     /** Own balance including transfers: what this segment adds to (or takes from) its own buffers. */
     public float net() {
         return production + flowIn - consumption - flowOut;
+    }
+
+    public boolean isAll() {
+        return id == ALL_ID;
     }
 
     public float subFill() {
