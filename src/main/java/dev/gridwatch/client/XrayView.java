@@ -280,7 +280,9 @@ public final class XrayView {
         for (int i = 0; i < nets.size(); i++) if (counts[i] > 0) order.add(i);
         order.sort((a, b) -> Integer.compare(counts[b], counts[a]));
         float x = 6, y = 6;
-        float w = 128;
+        float roles = 6;
+        for (String k : new String[]{"gridwatch.xray.producer", "gridwatch.xray.consumer", "gridwatch.xray.storage"}) roles += 13 + c.textWidth(GridViews.t(k), 0.58f);
+        float w = Math.max(128, Math.max(roles + 4, c.textWidth(GridViews.t("gridwatch.xray.legend_lines"), 0.58f) + 12));
         int shown = Math.min(order.size(), 9);
         float h = 30 + shown * 10 + (order.size() > shown ? 9 : 0) + 30;
         c.rect(x, y, x + w, y + h, 0xC80C1015, Canvas.L_BG);

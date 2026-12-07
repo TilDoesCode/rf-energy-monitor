@@ -42,6 +42,17 @@ Dazu die bisherigen Modi Übersicht, Leistungs-/Speichergraph, Subnetz-Karte, Ra
 - **Schleichen + Rechtsklick auf einen FE-Block**: auf den aktuellen Funkkanal legen bzw. entfernen. Alle Blöcke auf einem Kanal zählen als *ein* Netz – so werden Ender-/Flux-/Wireless-Strecken (Flux Plug ↔ Point, Ender Cells, Entangloporter, IE-Drähte …) abgebildet.
 - **Schleichen + Rechtsklick in die Luft**: nächster Kanal (1–32).
 
+## Übersicht: Gesamtnetz und Netz-Auswahl
+Monitor und Controller öffnen mit **Gesamtnetz (alle)**: Erzeugung, Verbrauch, Speicher und Geräte aller Netze zusammen, dazu wie viel Energie **zwischen den Netzen übertragen** wird, wie viele Subnetze an/aus sind und ein Balken „Verbrauch nach Netz“. Oben rechts wählt ein **Dropdown** zwischen *Gesamtnetz*, *Hauptnetz* und jedem Subnetz (eingerückt nach Verschachtelung); die Auswahl gilt für Übersicht, Graphen und Geräte. Wand-Displays können ebenfalls das Gesamtnetz zeigen (Standard).
+
+## Analysator: Röntgenblick (Schleichen halten)
+Mit dem Analysator in der Hand und gedrückter **Schleichen-Taste** werden alle stromführenden Blöcke im Umkreis (Standard 24 Blöcke, Config `analyzer.xrayRadius`) durch Wände hindurch umrandet – mit ihren echten Umrissen.
+
+- **Umrissfarbe = Netz** (Farbe der Partition; Hauptnetz orange, Blöcke ohne Monitor/Controller grau, Kopplungen weiß).
+- **Füllung = Rolle**: grün Erzeuger, rot Verbraucher, blau Speicher; Kabel nur als dünner Umriss.
+- Abgeschaltete Netze sind blass, überbrückte Partitionen rot; Sichtbares ist kräftiger als Verdecktes.
+- Im Röntgenblick zielt der Analysator auf den nächsten markierten Block in Blickrichtung – auch hinter Wänden – und zeigt dafür das normale Analysator-Fenster. Eine Legende listet die sichtbaren Netze.
+
 ## Werte pro Netz: Verbrauch, Zufluss, Abfluss, Speicher
 Jedes Netz (Hauptnetz und jedes Subnetz) zeigt **nur seine eigenen Geräte**: Erzeugung und Verbrauch der Geräte in genau diesem Abschnitt. Energie, die über Partitionen wandert, ist kein Verbrauch, sondern **Zufluss** bzw. **Abfluss** – gemessen am echten Durchfluss jeder Partition und pro Gegenstelle aufgeschlüsselt („↓ aus Hauptnetz 120 FE/t · ↑ an Werkstatt 30 FE/t“). Pendelt Energie über parallele Wege hin und her, wird pro Gegenstelle saldiert.
 
