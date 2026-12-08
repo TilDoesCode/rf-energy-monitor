@@ -150,6 +150,8 @@ public final class ModNetwork {
         ServerLevel level = nearOrLinked(ctx, p.pos());
         if (level != null && level.getBlockEntity(p.pos()) instanceof ControllerBlockEntity be) {
             be.configure(p.enabled(), p.thresholds(), p.hysteresis(), p.name());
+            be.configureCapacity(p.mode(), p.capThresholds());
+            GridManager.controlChanged(GlobalPos.of(level.dimension(), p.pos()));
         }
     }
 
@@ -247,6 +249,10 @@ public final class ModNetwork {
             }
         }
         if (seg != null && grid.isManaged() && seg.on && !seg.fed) notes.add("gridwatch.analyzer.unfed");
+        if (node != null && node.role != Role.STORAGE && node.role != Role.CABLE && node.role != Role.GRIDWATCH) {
+            String key = node.role == Role.PRODUCER ? "gridwatch.analyzer.gen_stats" : "gridwatch.analyzer.demand";
+            notes.add(node.avg < 0 ? key + "_none" : key + "|" + dev.gridwatch.logic.Units.rate(node.avg) + "|" + dev.gridwatch.logic.Units.rate(node.max));
+        }
         if (node != null && node.role == Role.PRODUCER) {
             String src = dev.gridwatch.energy.GeneratorCapacity.source(node.capSource);
             notes.add("gridwatch.analyzer.capacity." + src + (node.genCapacity > 0 ? "|" + dev.gridwatch.logic.Units.rate(node.genCapacity) : ""));
@@ -300,7 +306,7 @@ public final class ModNetwork {
         }
         return new Payloads.BlockInfo(pos, energy, id, role.ordinal(), node.rateIn, node.rateOut, cap == null ? 0 : cap.getEnergyStored(),
                 cap == null ? 0 : cap.getMaxEnergyStored(), segment, color, WirelessLinks.get(level.getServer()).channelOf(gp),
-                node.generation, node.peak, node.nominal, node.manual, node.genCapacity, node.capSource);
+                node.generation, node.peak, node.nominal, node.manual, node.genCapacity, node.capSource, node.avg, node.max);
     }
 
     private static void onBlockAction(Payloads.BlockAction p, IPayloadContext ctx) {
@@ -315,6 +321,15 @@ public final class ModNetwork {
             }
             case Payloads.BlockAction.CLEAR -> caps.setManual(gp, id, -1);
             case Payloads.BlockAction.RESET_PEAK -> caps.resetPeak(gp, id);
+            case Payloads.BlockAction.RESET_STATS -> {
+                dev.gridwatch.energy.DemandData.get(level.getServer()).reset(gp);
+                GridInstance gi = GridManager.find(gp);
+                DeviceNode dn = gi == null ? null : gi.topology().nodes.get(gp);
+                if (dn != null) {
+                    dn.avg = -1;
+                    dn.max = -1;
+                }
+            }
             case Payloads.BlockAction.TOGGLE_CHANNEL -> {
                 var stack = sp.getMainHandItem().getItem() instanceof dev.gridwatch.item.GridAnalyzerItem ? sp.getMainHandItem() : sp.getOffhandItem();
                 if (!(stack.getItem() instanceof dev.gridwatch.item.GridAnalyzerItem) || near(ctx, p.pos()) == null) return;

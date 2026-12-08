@@ -148,6 +148,10 @@ public final class DemoDirector {
     private static void planSteps(Minecraft mc) {
         steps.clear();
         BaseGridScreen.suppressHover = true;
+        if (Boolean.getBoolean("gridwatch.demo.v07")) {
+            planV07(mc);
+            return;
+        }
         if (Boolean.getBoolean("gridwatch.demo.v06")) {
             planV06(mc);
             return;
@@ -403,6 +407,66 @@ public final class DemoDirector {
     }
 
     /** Shots for generator capacity (overview, device list sorted by capacity, block screen) and opening it through a wall. */
+    /** Shots for Ø/peak demand, the restart plan and the load shedding modes. */
+    private static void planV07(Minecraft mc) {
+        act(() -> dev.gridwatch.client.ClientConfig.setDeviceSort(dev.gridwatch.data.DeviceSort.MAX, true));
+        wait(400);
+        tp(1.5, 1, 3.5, 180, 20);
+        screen(() -> new MonitorScreen(DemoBuilder.monitor));
+        wait(40);
+        shot("b0_overview_all");
+        act(() -> focusByName("Erzverarbeitung"));
+        wait(50);
+        shot("b1_overview_subnet");
+        act(() -> current().selectTab(2));
+        wait(50);
+        shot("b3_subnets");
+        act(() -> current().setFocus(SegmentStat.ALL_ID));
+        act(() -> current().selectTab(4));
+        wait(50);
+        shot("b2_devices");
+        act(() -> current().selectTab(1));
+        wait(40);
+        act(() -> selectOnMap(DemoBuilder.monitor, "Mobfarm"));
+        wait(40);
+        shot("b4_map_detail");
+        screen(() -> new dev.gridwatch.client.BlockScreen(DemoBuilder.demoConsumer, DemoBuilder.monitor, null));
+        wait(30);
+        shot("b5_block_consumer");
+        screen(() -> new ControllerScreen(DemoBuilder.controller));
+        act(() -> current().selectTab(5));
+        wait(50);
+        shot("b6_shed_both");
+        act(() -> BaseGridScreen.demoMouse = ((ControllerScreen) mc.screen).planRowCenter(4));
+        wait(5);
+        shot("b7_plan_tooltip");
+        act(() -> BaseGridScreen.demoMouse = null);
+        act(() -> {
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> {
+                if (server.overworld().getBlockEntity(DemoBuilder.controller) instanceof dev.gridwatch.block.entity.ControllerBlockEntity cc)
+                    cc.configureCapacity(1, cc.capThresholds());
+            });
+        });
+        screen(() -> new ControllerScreen(DemoBuilder.controller));
+        act(() -> current().selectTab(5));
+        wait(60);
+        shot("b8_shed_capacity");
+        act(() -> {
+            mc.options.guiScale().set(4);
+            mc.resizeDisplay();
+        });
+        screen(() -> new ControllerScreen(DemoBuilder.controller));
+        act(() -> current().selectTab(5));
+        wait(40);
+        shot("b9_shed_guiscale4");
+        screen(() -> new MonitorScreen(DemoBuilder.monitor));
+        act(() -> current().selectTab(4));
+        wait(40);
+        shot("ba_devices_guiscale4");
+        steps.add(mc::stop);
+    }
+
     private static void planV06(Minecraft mc) {
         act(() -> dev.gridwatch.client.ClientConfig.setDeviceSort(dev.gridwatch.data.DeviceSort.CAPACITY, true));
         wait(300);

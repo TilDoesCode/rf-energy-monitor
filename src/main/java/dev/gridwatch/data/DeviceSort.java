@@ -2,7 +2,7 @@ package dev.gridwatch.data;
 
 /** Columns of the device list; persisted per player, applied on the server before the list is cut to its maximum size. */
 public enum DeviceSort {
-    ACTIVITY, NAME, ROLE, IN, OUT, STORED, CAPACITY;
+    ACTIVITY, NAME, ROLE, NOW, AVG, MAX, STORED, CAPACITY;
 
     public static DeviceSort byId(int id) {
         DeviceSort[] v = values();
@@ -10,6 +10,7 @@ public enum DeviceSort {
     }
 
     public static DeviceSort parse(String name) {
+        if ("in".equalsIgnoreCase(name) || "out".equalsIgnoreCase(name)) return NOW;
         for (DeviceSort s : values()) if (s.name().equalsIgnoreCase(name)) return s;
         return ACTIVITY;
     }

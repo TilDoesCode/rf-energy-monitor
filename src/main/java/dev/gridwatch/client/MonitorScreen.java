@@ -146,7 +146,7 @@ public class MonitorScreen extends BaseGridScreen {
                 GridViews.subnetHeader(c, seg, rx, y, rw, 0.85f, headerReserve(seg));
                 headerExtras(c, seg, rx + rw, y, mx, my);
                 subnetDetails(c, seg, rx, y + 24, rw);
-                GridViews.powerGraph(c, snap, rx, y + 24 + 50, rw, ch - 74, 0.8f);
+                GridViews.powerGraph(c, snap, rx, y + 24 + 60, rw, ch - 84, 0.8f);
             }
             case GRAPHS -> {
                 GridViews.subnetHeader(c, seg, x, y, cw, 1f, headerReserve(seg));
@@ -178,10 +178,14 @@ public class MonitorScreen extends BaseGridScreen {
         String[] l = {
                 GridViews.t("gridwatch.stat.production") + ": " + Units.rate(s.production) + " · " + GridViews.t("gridwatch.stat.flow_in") + ": " + Units.rate(s.flowIn),
                 GridViews.t("gridwatch.stat.consumption") + ": " + Units.rate(s.consumption) + " · " + GridViews.t("gridwatch.stat.flow_out") + ": " + Units.rate(s.flowOut),
+                Math.abs(s.subDemandPeak - s.demandPeak) > 0.5f
+                        ? GridViews.t("gridwatch.stat.demand_line_sub", Units.compact(s.demandAvg), Units.rate(s.demandPeak), Units.compact(s.subDemandAvg), Units.rate(s.subDemandPeak))
+                        : GridViews.t("gridwatch.stat.demand_line", Units.compact(s.demandAvg), Units.rate(s.demandPeak)),
                 GridViews.t("gridwatch.stat.devices_short", s.producers, s.consumers, s.storages),
                 GridViews.t("gridwatch.stat.stored") + ": " + (s.capacity > 0 ? Units.energy(s.stored) + " / " + Units.energy(s.capacity) : "—"),
         };
-        for (int i = 0; i < l.length; i++) c.text(c.fit(l[i], w, 0.8f), x, y + i * 10, i < 2 ? (i == 0 ? Theme.PRODUCTION : Theme.CONSUMPTION) : Theme.TEXT, 0.8f);
+        int[] colors = {Theme.PRODUCTION, Theme.CONSUMPTION, Theme.MUTED, Theme.TEXT, Theme.TEXT};
+        for (int i = 0; i < l.length; i++) c.text(c.fit(l[i], w, 0.8f), x, y + i * 10, colors[i], 0.8f);
     }
 
     private void footer(GuiCanvas c, GridSnapshot snap) {
@@ -196,9 +200,20 @@ public class MonitorScreen extends BaseGridScreen {
         }
     }
 
-    private static final DeviceSort[] COLUMNS = {DeviceSort.NAME, DeviceSort.ROLE, DeviceSort.IN, DeviceSort.OUT, DeviceSort.STORED, DeviceSort.CAPACITY};
-    private static final String[] HEADS = {"gridwatch.devices.name", "gridwatch.devices.role", "gridwatch.devices.in", "gridwatch.devices.out",
-            "gridwatch.devices.stored", "gridwatch.devices.capacity"};
+    private static final DeviceSort[] COLUMNS = {DeviceSort.NAME, DeviceSort.ROLE, DeviceSort.NOW, DeviceSort.AVG, DeviceSort.MAX, DeviceSort.STORED,
+            DeviceSort.CAPACITY};
+    private static final String[] HEADS = {"gridwatch.devices.name", "gridwatch.devices.role", "gridwatch.devices.now", "gridwatch.devices.avg",
+            "gridwatch.devices.max", "gridwatch.devices.stored", "gridwatch.devices.capacity"};
+    private static final float[] COL_START = {0, 0.31f, 0.43f, 0.52f, 0.61f, 0.70f, 0.85f};
+
+    /** Current rate in the device's main direction: generation for producers, charge/discharge for storage, else consumption. */
+    static float nowRate(DeviceStat d) {
+        return switch (Role.byId(d.role())) {
+            case PRODUCER -> Math.max(0, d.out() - d.in());
+            case STORAGE -> Math.abs(d.in() - d.out());
+            default -> Math.max(0, d.in() - d.out());
+        };
+    }
     private float[] headerHits;
     private float devicesTop, devicesRowH = 11;
     private List<DeviceStat> shownDevices = List.of();
@@ -216,8 +231,9 @@ public class MonitorScreen extends BaseGridScreen {
         java.util.Comparator<DeviceStat> cmp = switch (sort) {
             case NAME -> java.util.Comparator.comparing((DeviceStat d) -> blockName(d.blockId()).toLowerCase(java.util.Locale.ROOT));
             case ROLE -> java.util.Comparator.comparingInt(DeviceStat::role);
-            case IN -> java.util.Comparator.comparingDouble(DeviceStat::in);
-            case OUT -> java.util.Comparator.comparingDouble(DeviceStat::out);
+            case NOW -> java.util.Comparator.comparingDouble(MonitorScreen::nowRate);
+            case AVG -> java.util.Comparator.comparingDouble(DeviceStat::avg);
+            case MAX -> java.util.Comparator.comparingDouble(DeviceStat::max);
             case STORED -> java.util.Comparator.comparingInt(DeviceStat::stored);
             case CAPACITY -> java.util.Comparator.comparingDouble(DeviceStat::genCapacity);
             case ACTIVITY -> java.util.Comparator.comparingDouble((DeviceStat d) -> d.in() + d.out());
@@ -232,7 +248,8 @@ public class MonitorScreen extends BaseGridScreen {
         headerExtras(c, seg, x + cw, y, mx, my);
         float ly = y + 22;
         c.rect(x, ly, x + cw, y + ch, Theme.PANEL, Canvas.L_PANEL);
-        float[] colX = {x + 4, x + cw * 0.38f, x + cw * 0.51f, x + cw * 0.62f, x + cw * 0.73f, x + cw * 0.87f};
+        float[] colX = new float[COL_START.length];
+        for (int i = 0; i < colX.length; i++) colX[i] = x + 4 + (cw - 8) * COL_START[i];
         DeviceSort sort = ClientConfig.deviceSort();
         boolean desc = ClientConfig.deviceSortDesc();
         headerHits = new float[COLUMNS.length * 2];
@@ -265,20 +282,27 @@ public class MonitorScreen extends BaseGridScreen {
             }
             c.text(c.fit(blockName(d.blockId()), colX[1] - colX[0] - 4, 0.8f), colX[0], ry, Theme.TEXT, 0.8f);
             c.text(c.fit(GridViews.t("gridwatch.role." + role.key()), colX[2] - colX[1] - 3, 0.8f), colX[1], ry, roleColor(role), 0.8f);
-            c.text(Units.compact(d.in()), colX[2], ry, d.in() > 0 ? Theme.CONSUMPTION : Theme.MUTED, 0.8f);
-            c.text(Units.compact(d.out()), colX[3], ry, d.out() > 0 ? Theme.PRODUCTION : Theme.MUTED, 0.8f);
-            c.text(c.fit(d.capacity() > 0 ? Units.compact(d.stored()) + "/" + Units.compact(d.capacity()) : "—", colX[5] - colX[4] - 3, 0.8f),
-                    colX[4], ry, Theme.STORAGE, 0.8f);
+            float now = nowRate(d);
+            int flowCol = gen ? Theme.PRODUCTION : role == Role.STORAGE ? Theme.STORAGE : Theme.CONSUMPTION;
+            String nowText = role == Role.STORAGE && now > 0 ? (d.in() >= d.out() ? "↓" : "↑") + Units.compact(now) : Units.compact(now);
+            c.text(c.fit(nowText, colX[3] - colX[2] - 3, 0.8f), colX[2], ry, now > 0 ? flowCol : Theme.MUTED, 0.8f);
+            c.text(d.avg() >= 0 ? Units.compact(d.avg()) : "—", colX[3], ry, d.avg() > 0 ? Theme.TEXT : Theme.MUTED, 0.8f);
+            c.text(d.max() >= 0 ? Units.compact(d.max()) : "—", colX[4], ry, d.max() > 0 ? Theme.TEXT : Theme.MUTED, 0.8f);
+            c.text(c.fit(d.capacity() > 0 ? Units.compact(d.stored()) + "/" + Units.compact(d.capacity()) : "—", colX[6] - colX[5] - 3, 0.8f),
+                    colX[5], ry, Theme.STORAGE, 0.8f);
             if (gen) {
                 String v = d.genCapacity() > 0 ? Units.compact(d.genCapacity()) : "—";
-                c.text(v, colX[5], ry, d.genCapacity() > 0 ? Theme.TEXT : Theme.MUTED, 0.8f);
-                c.text(CapacityViews.sourceMark(d.capSource()), colX[5] + c.textWidth(v, 0.8f) + 3, ry, CapacityViews.sourceColor(d.capSource()), 0.75f);
+                c.text(v, colX[6], ry, d.genCapacity() > 0 ? Theme.TEXT : Theme.MUTED, 0.8f);
+                c.text(CapacityViews.sourceMark(d.capSource()), colX[6] + c.textWidth(v, 0.8f) + 3, ry, CapacityViews.sourceColor(d.capSource()), 0.75f);
             }
         }
         if (snap.devices.isEmpty()) c.textCentered(GridViews.t("gridwatch.devices.none"), x + cw / 2, ly + 40, Theme.MUTED, 0.9f);
         if (hovered != null) {
             final DeviceStat hd = hovered;
-            List<String> tip = new ArrayList<>(List.of(blockName(hd.blockId()), hd.blockId(), hd.pos().toShortString()));
+            List<String> tip = new ArrayList<>(List.of(blockName(hd.blockId()), hd.blockId(), hd.pos().toShortString(),
+                    "▼ " + Units.rate(hd.in()) + "   ▲ " + Units.rate(hd.out())));
+            if (hd.avg() >= 0) tip.add(GridViews.t(Role.byId(hd.role()) == Role.PRODUCER ? "gridwatch.devices.stats_gen" : "gridwatch.devices.stats_use",
+                    Units.rate(hd.avg()), Units.rate(hd.max())));
             if (Role.byId(hd.role()) == Role.PRODUCER) {
                 tip.add(GridViews.t("gridwatch.devices.capacity") + ": " + (hd.genCapacity() > 0 ? Units.rate(hd.genCapacity()) : "—") + " ("
                         + GridViews.t("gridwatch.cap.source." + dev.gridwatch.energy.GeneratorCapacity.source(hd.capSource())) + ")");

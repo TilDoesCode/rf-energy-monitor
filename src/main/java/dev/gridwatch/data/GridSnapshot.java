@@ -19,6 +19,12 @@ public final class GridSnapshot {
     public int totalNodes;
     public int[] thresholds = new int[5];
     public int hysteresis = 10;
+    /** Load shedding mode (0 storage, 1 capacity, 2 both), capacity thresholds and what each decider wants on its own. */
+    public int shedMode;
+    public int[] capThresholds = new int[5];
+    public int storageFrom = 5, capacityFrom = 5;
+    /** Restart plan per level L (levels 0..L running): expected demand, Ø, peak and generation capacity in FE/t. */
+    public float[] planDemand = new float[5], planAvg = new float[5], planPeak = new float[5], planCap = new float[5];
     public String gridName = "";
     public boolean truncated;
     public final List<SegmentStat> segments = new ArrayList<>();
@@ -75,6 +81,9 @@ public final class GridSnapshot {
             w.cableStored += s.cableStored;
             w.cableCapacity += s.cableCapacity;
             w.genRate += s.genRate;
+            w.demandAvg += s.demandAvg;
+            w.demandPeak += s.demandPeak;
+            w.genAvg += s.genAvg;
             for (int i = 0; i < 4; i++) w.capSources[i] += s.capSources[i];
         }
         w.flowOut = w.flowIn;
@@ -85,6 +94,8 @@ public final class GridSnapshot {
         w.subCapacity = w.capacity;
         w.subProduction = w.production;
         w.subConsumption = w.consumption;
+        w.subDemandAvg = w.demandAvg;
+        w.subDemandPeak = w.demandPeak;
         whole = w;
         return w;
     }
@@ -114,6 +125,11 @@ public final class GridSnapshot {
         buf.writeVarInt(totalNodes);
         buf.writeVarIntArray(thresholds);
         buf.writeByte(hysteresis);
+        buf.writeByte(shedMode);
+        buf.writeVarIntArray(capThresholds);
+        buf.writeByte(storageFrom);
+        buf.writeByte(capacityFrom);
+        for (float[] a : new float[][]{planDemand, planAvg, planPeak, planCap}) for (int i = 0; i < 5; i++) buf.writeFloat(a[i]);
         buf.writeUtf(gridName, 64);
         buf.writeBoolean(truncated);
         buf.writeVarInt(segments.size());
@@ -143,6 +159,11 @@ public final class GridSnapshot {
         s.totalNodes = buf.readVarInt();
         s.thresholds = buf.readVarIntArray(8);
         s.hysteresis = buf.readByte();
+        s.shedMode = buf.readByte();
+        s.capThresholds = buf.readVarIntArray(8);
+        s.storageFrom = buf.readByte();
+        s.capacityFrom = buf.readByte();
+        for (float[] a : new float[][]{s.planDemand, s.planAvg, s.planPeak, s.planCap}) for (int i = 0; i < 5; i++) a[i] = buf.readFloat();
         s.gridName = buf.readUtf(64);
         s.truncated = buf.readBoolean();
         int n = buf.readVarInt();

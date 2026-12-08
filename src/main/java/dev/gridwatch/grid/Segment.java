@@ -45,6 +45,16 @@ public final class Segment {
     public long subStorageStored, subStorageCapacity;
     /** Summed generator capacity (FE/t) and how many producers got it from which source: unknown, measured, mod, manual. */
     public double genRate;
+    /** Own consumers: Σ Ø and Σ max consumption (all at once); own producers: Σ Ø generation. With nested subnets: sub*. */
+    public double demandAvg, demandPeak, genAvg, subDemandAvg, subDemandPeak, subGenAvg;
+    /** Consumption smoothed over ~10 s, used by capacity-based load shedding. */
+    public double demandNow = -1;
+    /** On/off decision before load shedding was applied (manual, redstone, rules, override). */
+    public boolean wantOn = true;
+    /** Override in the controller: immune to load shedding. */
+    public boolean forced;
+    /** Generation capacity for planning: known capacities plus the current generation of producers without one. */
+    public double planCap;
     public final int[] capSources = new int[4];
     /** Measured transfers with other segments: counterpart index -> {into this segment, out of it} in FE/t. */
     public final java.util.Map<Integer, double[]> exchange = new java.util.HashMap<>();
@@ -76,6 +86,13 @@ public final class Segment {
         cableCapacity = o.cableCapacity;
         subStorageStored = o.subStorageStored;
         genRate = o.genRate;
+        demandAvg = o.demandAvg;
+        demandPeak = o.demandPeak;
+        genAvg = o.genAvg;
+        subDemandAvg = o.subDemandAvg;
+        subDemandPeak = o.subDemandPeak;
+        subGenAvg = o.subGenAvg;
+        demandNow = o.demandNow;
         System.arraycopy(o.capSources, 0, capSources, 0, 4);
         subStorageCapacity = o.subStorageCapacity;
     }

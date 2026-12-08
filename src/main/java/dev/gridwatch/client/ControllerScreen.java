@@ -26,6 +26,9 @@ public class ControllerScreen extends MonitorScreen {
     private int hysteresis = 10;
     private String gridName = "";
     private final EditBox[] thresholdBoxes = new EditBox[5];
+    private final int[] capThresholds = new int[5];
+    private final EditBox[] capBoxes = new EditBox[5];
+    private int shedMode;
     private EditBox hystBox, nameBox;
 
     private long ruleSeg = Long.MIN_VALUE;
@@ -54,12 +57,17 @@ public class ControllerScreen extends MonitorScreen {
         loadConfig();
         int x = left + 10, y = contentTop();
         if (tab == SHED) {
-            int fx = left + w / 2 + 4;
+            int fx = left + w / 2 + 4, fw = w / 2 - 14, half = (fw - 4) / 2;
             addRenderableWidget(Button.builder(Component.translatable(enabled ? "gridwatch.shed.enabled" : "gridwatch.shed.disabled"), b -> {
                 enabled = !enabled;
                 sendConfig();
                 rebuildWidgets();
-            }).bounds(fx, y + 2, w / 2 - 14, 16).build());
+            }).bounds(fx, y + 2, half, 16).build());
+            addRenderableWidget(Button.builder(Component.translatable("gridwatch.shed.mode." + shedMode), b -> {
+                shedMode = (shedMode + 1) % 3;
+                sendConfig();
+                rebuildWidgets();
+            }).bounds(fx + half + 4, y + 2, fw - half - 4, 16).build());
             nameBox = new EditBox(font, fx, y + 34, w / 2 - 14, 14, Component.translatable("gridwatch.controller.name"));
             nameBox.setMaxLength(32);
             nameBox.setValue(gridName);
@@ -68,15 +76,24 @@ public class ControllerScreen extends MonitorScreen {
             addRenderableWidget(nameBox);
             for (int i = 0; i < 5; i++) {
                 final int level = i;
-                EditBox box = new EditBox(font, fx + labelColumn(), y + 66 + (4 - i) * 17, 30, 14, Component.literal("L" + i));
+                EditBox box = new EditBox(font, fx + storageColumn(), y + 66 + (4 - i) * 17, 26, 14, Component.literal("L" + i));
                 box.setMaxLength(3);
                 box.setValue(String.valueOf(thresholds[i]));
                 box.setFilter(s -> s.matches("\\d{0,3}"));
                 box.setResponder(s -> thresholds[level] = parse(s, thresholds[level], 0, 100));
+                box.visible = shedMode != 1;
                 thresholdBoxes[i] = box;
                 addRenderableWidget(box);
+                EditBox cap = new EditBox(font, fx + capacityColumn(), y + 66 + (4 - i) * 17, 26, 14, Component.literal("C" + i));
+                cap.setMaxLength(3);
+                cap.setValue(String.valueOf(capThresholds[i]));
+                cap.setFilter(s -> s.matches("\\d{0,3}"));
+                cap.setResponder(s -> capThresholds[level] = parse(s, capThresholds[level], 0, 200));
+                cap.visible = shedMode != 0 && i > 0;
+                capBoxes[i] = cap;
+                addRenderableWidget(cap);
             }
-            hystBox = new EditBox(font, fx + labelColumn(), y + 66 + 5 * 17 + 4, 30, 14, Component.literal("H"));
+            hystBox = new EditBox(font, fx + (shedMode == 1 ? capacityColumn() : storageColumn()), y + 66 + 5 * 17 + 4, 26, 14, Component.literal("H"));
             hystBox.setMaxLength(2);
             hystBox.setValue(String.valueOf(hysteresis));
             hystBox.setFilter(s -> s.matches("\\d{0,2}"));
@@ -134,6 +151,15 @@ public class ControllerScreen extends MonitorScreen {
         }
     }
 
+    /** x offset of the storage threshold inputs (first column) and of the capacity inputs (second column or first in capacity mode). */
+    private int storageColumn() {
+        return labelColumn();
+    }
+
+    private int capacityColumn() {
+        return shedMode == 1 ? labelColumn() : labelColumn() + 46;
+    }
+
     private int labelColumn() {
         float max = font.width(GridViews.t("gridwatch.shed.hysteresis"));
         for (int i = 0; i < 5; i++) max = Math.max(max, font.width(GridViews.t("gridwatch.shed.level", i)));
@@ -147,11 +173,13 @@ public class ControllerScreen extends MonitorScreen {
         System.arraycopy(snap.thresholds, 0, thresholds, 0, Math.min(5, snap.thresholds.length));
         hysteresis = snap.hysteresis;
         gridName = snap.gridName;
+        shedMode = snap.shedMode;
+        System.arraycopy(snap.capThresholds, 0, capThresholds, 0, Math.min(5, snap.capThresholds.length));
         configLoaded = true;
     }
 
     private void sendConfig() {
-        PacketDistributor.sendToServer(new Payloads.ControllerConfig(pos, enabled, thresholds.clone(), hysteresis, gridName));
+        PacketDistributor.sendToServer(new Payloads.ControllerConfig(pos, enabled, thresholds.clone(), hysteresis, gridName, shedMode, capThresholds.clone()));
     }
 
     private static int parse(String s, int fallback, int lo, int hi) {
@@ -214,49 +242,137 @@ public class ControllerScreen extends MonitorScreen {
             c.textCentered(GridViews.t("gridwatch.screen.loading"), left + w / 2f, top + h / 2f, Theme.MUTED, 1f);
             return;
         }
-        if (tab == SHED) renderShed(c, snap);
+        if (tab == SHED) renderShed(c, snap, mx, my);
         else renderRules(c, snap, mx, my);
     }
 
     private static final int[] LEVEL_COLORS = {0xFF59C26B, 0xFF9BD14F, 0xFFE8C14A, 0xFFE8892B, 0xFFE0645A};
 
-    private void renderShed(GuiCanvas c, GridSnapshot snap) {
-        float x = left + 10, y = contentTop();
-        float barX = x + 4, barTop = y + 14, barBottom = top + h - 34, barW = 26;
-        SegmentStat root = snap.root();
-        float fill = snap.controlFill;
-        c.text(GridViews.t("gridwatch.shed.fill_basis"), x, y + 2, Theme.MUTED, 0.8f);
-        c.rect(barX, barTop, barX + barW, barBottom, Theme.PANEL_HI, Canvas.L_PANEL);
-        if (!Float.isNaN(fill)) c.rect(barX, barBottom - (barBottom - barTop) * fill / 100f, barX + barW, barBottom, Theme.STORAGE, Canvas.L_FILL);
-        for (int i = 0; i < 5; i++) {
-            if (thresholds[i] <= 0) continue;
-            float ty = barBottom - (barBottom - barTop) * thresholds[i] / 100f;
-            c.rect(barX - 3, ty - 0.5f, barX + barW + 3, ty + 0.5f, LEVEL_COLORS[i], Canvas.L_LINE);
-            c.text("L" + i, barX + barW + 5, ty - 4, LEVEL_COLORS[i], 0.75f);
-        }
-        float tx = x + 60, tw = w / 2f - 76;
-        c.text(Float.isNaN(fill) ? GridViews.t("gridwatch.stat.no_storage") : String.format("%.1f %%", fill), tx, barTop, Theme.TEXT, 1.3f);
+    private String[] planTooltip;
+    private final float[] planRowY = new float[5];
+    private float planRowX;
+
+    /** Centre of a restart-plan row on screen (for the scripted screenshots). */
+    public int[] planRowCenter(int level) {
+        return new int[]{(int) planRowX, (int) planRowY[level]};
+    }
+
+    private void renderShed(GuiCanvas c, GridSnapshot snap, int mx, int my) {
+        float x = left + 10, y = contentTop(), lw = w / 2f - 18;
+        planTooltip = null;
         String status = !snap.controllerEnabled ? GridViews.t("gridwatch.shed.status_disabled")
                 : snap.shedFrom >= 5 ? GridViews.t("gridwatch.shed.status_none") : GridViews.t("gridwatch.stat.shedding", snap.shedFrom);
-        c.text(c.fit(status, tw, 0.85f), tx, barTop + 16, snap.shedFrom < 5 ? Theme.WARN : Theme.PRODUCTION, 0.85f);
-        c.text(c.fit(GridViews.t(snap.balanceMode ? "gridwatch.shed.mode_balance" : "gridwatch.shed.mode_storage"), tw, 0.75f), tx, barTop + 28, Theme.MUTED, 0.75f);
-        int line = 0;
-        for (String l : wrap(c, GridViews.t("gridwatch.shed.help"), tw, 0.72f)) {
-            c.text(l, tx, barTop + 46 + line++ * 9, Theme.MUTED, 0.72f);
+        c.text(c.fit(status, lw, 0.9f), x, y + 2, !snap.controllerEnabled ? Theme.MUTED : snap.shedFrom < 5 ? Theme.WARN : Theme.PRODUCTION, 0.9f);
+        String why = snap.shedMode == 2 ? GridViews.t("gridwatch.shed.why_both", fromText(snap.storageFrom), fromText(snap.capacityFrom))
+                : snap.shedMode == 1 ? GridViews.t("gridwatch.shed.why_capacity") : GridViews.t(snap.balanceMode ? "gridwatch.shed.mode_balance" : "gridwatch.shed.mode_storage");
+        c.text(c.fit(why, lw, 0.65f), x, y + 13, Theme.MUTED, 0.65f);
+        float fy = y + 24;
+        if (snap.shedMode != 1) {
+            float fill = snap.controlFill;
+            String fl = GridViews.t("gridwatch.shed.fill_basis") + ": " + (Float.isNaN(fill) ? GridViews.t("gridwatch.stat.no_storage") : String.format("%.1f %%", fill));
+            c.text(c.fit(fl, lw, 0.7f), x, fy, Theme.TEXT, 0.7f);
+            float by = fy + 9;
+            c.rect(x, by, x + lw, by + 4, Theme.PANEL_HI, Canvas.L_PANEL);
+            if (!Float.isNaN(fill)) c.rect(x, by, x + lw * Math.min(1, fill / 100f), by + 4, Theme.STORAGE, Canvas.L_FILL);
+            for (int i = 0; i < 5; i++) {
+                if (thresholds[i] <= 0) continue;
+                float tx = x + lw * thresholds[i] / 100f;
+                c.rect(tx - 0.5f, by - 1.5f, tx + 0.5f, by + 5.5f, LEVEL_COLORS[i], Canvas.L_LINE);
+            }
+            fy = by + 10;
         }
+        restartPlan(c, snap, x, fy, lw, top + h - 30 - fy, mx, my);
         float fx = left + w / 2f + 4;
         c.text(GridViews.t("gridwatch.controller.name"), fx, y + 24, Theme.MUTED, 0.8f);
-        c.text(GridViews.t("gridwatch.shed.thresholds"), fx, y + 54, Theme.MUTED, 0.8f);
+        c.text(GridViews.t("gridwatch.shed.thresholds_header"), fx, y + 54, Theme.MUTED, 0.75f);
+        if (shedMode != 1) c.text(GridViews.t("gridwatch.shed.col_storage"), fx + storageColumn(), y + 54, Theme.STORAGE, 0.65f);
+        if (shedMode != 0) c.text(GridViews.t("gridwatch.shed.col_capacity"), fx + capacityColumn(), y + 54, Theme.PRODUCTION, 0.65f);
         for (int i = 0; i < 5; i++) {
             float ly = y + 69 + (4 - i) * 17;
             c.rect(fx, ly, fx + 8, ly + 8, LEVEL_COLORS[i], Canvas.L_MARK);
             c.text(GridViews.t("gridwatch.shed.level", i), fx + 12, ly, Theme.TEXT, 0.8f);
-            c.text(thresholds[i] <= 0 ? GridViews.t("gridwatch.shed.never") : "%", fx + labelColumn() + 34, ly, Theme.MUTED, 0.75f);
+            if (shedMode != 1) c.text(thresholds[i] <= 0 ? GridViews.t("gridwatch.shed.never") : "%", fx + storageColumn() + 28, ly, Theme.MUTED, 0.7f);
+            if (shedMode != 0) c.text(i == 0 || capThresholds[i] <= 0 ? (i == 0 ? GridViews.t("gridwatch.shed.never") : GridViews.t("gridwatch.shed.never")) : "%",
+                    fx + capacityColumn() + (i == 0 ? 0 : 28), ly, Theme.MUTED, 0.7f);
             int count = 0;
             for (SegmentStat s : snap.segments) if (!s.isRoot() && s.priority == i) count++;
-            c.textRight(GridViews.t("gridwatch.shed.subnets", count), left + w - 12, ly, Theme.MUTED, 0.7f);
+            c.textRight(GridViews.t("gridwatch.shed.subnets", count), left + w - 12, ly, Theme.MUTED, 0.65f);
         }
         c.text(GridViews.t("gridwatch.shed.hysteresis"), fx + 12, y + 69 + 5 * 17 + 4, Theme.TEXT, 0.8f);
+    }
+
+    @Override
+    protected void renderOverlay(GuiCanvas c, int mx, int my) {
+        super.renderOverlay(c, mx, my);
+        if (tab == SHED && planTooltip != null) {
+            float tw = 0;
+            for (String l : planTooltip) tw = Math.max(tw, c.textWidth(l, 0.8f));
+            tooltipBox(c, planTooltip, Math.min(mx + 8, left + w - 14 - tw), Math.min(my + 4, top + h - 10 - planTooltip.length * 9));
+        }
+    }
+
+    private static String fromText(int from) {
+        return from >= 5 ? "–" : String.valueOf(from);
+    }
+
+    /**
+     * Restart plan: per level L the demand if levels 0..L run (solid = Ø, light = peak when all start at once) against the generation
+     * capacity of those networks (white line); in capacity mode also the threshold (level-coloured tick).
+     */
+    private void restartPlan(GuiCanvas c, GridSnapshot snap, float x, float y, float w, float h, int mx, int my) {
+        c.text(GridViews.t("gridwatch.plan.title"), x, y + 1, Theme.TEXT, 0.8f);
+        float rowsTop = y + 12, legendH = 10;
+        float rowH = Math.max(11, Math.min(20, (h - 12 - legendH) / 5f));
+        float scale = 1;
+        for (int i = 0; i < 5; i++) scale = Math.max(scale, Math.max(snap.planPeak[i], snap.planCap[i]));
+        scale *= 1.05f;
+        float labelW = 26, valueW = Math.min(92, w * 0.42f);
+        float bx = x + labelW, bw = w - labelW - valueW - 4;
+        for (int i = 0; i < 5; i++) {
+            float ry = rowsTop + i * rowH, bh = Math.min(7, rowH - 4), by = ry + (rowH - bh) / 2 - 1;
+            boolean shed = snap.shedFrom <= i && i > 0;
+            float avg = snap.planAvg[i], peak = snap.planPeak[i], cap = snap.planCap[i];
+            int status = avg > cap && cap > 0 || cap <= 0 && avg > 0 ? Theme.CONSUMPTION : peak > cap ? Theme.WARN : Theme.PRODUCTION;
+            boolean hover = mx >= x && mx < x + w && my >= ry && my < ry + rowH;
+            if (hover) c.rect(x - 2, ry, x + w + 2, ry + rowH, Theme.alpha(Theme.TEXT, 0x14), Canvas.L_PANEL);
+            c.rect(x, by, x + 3, by + bh, LEVEL_COLORS[i], Canvas.L_MARK);
+            c.text(i == 0 ? "0" : "0–" + i, x + 6, by + (bh - 7 * 0.75f) / 2, shed ? Theme.MUTED : Theme.TEXT, 0.75f);
+            c.rect(bx, by, bx + bw, by + bh, Theme.PANEL_HI, Canvas.L_PANEL);
+            c.rect(bx, by, bx + bw * Math.min(1, peak / scale), by + bh, Theme.alpha(status, 0x55), Canvas.L_FILL);
+            c.rect(bx, by, bx + bw * Math.min(1, avg / scale), by + bh, Theme.alpha(status, shed ? 0x90 : 0xE0), Canvas.L_LINE);
+            if (cap > 0) {
+                float cx = bx + bw * Math.min(1, cap / scale);
+                c.rect(cx - 0.6f, by - 2, cx + 0.6f, by + bh + 2, Theme.TEXT, Canvas.L_MARK);
+                if (snap.shedMode != 0 && i > 0 && capThresholds[i] > 0) {
+                    float tx = bx + bw * Math.min(1, cap * capThresholds[i] / 100f / scale);
+                    c.rect(tx - 0.5f, by - 1, tx + 0.5f, by + bh + 1, LEVEL_COLORS[i], Canvas.L_MARK);
+                }
+            }
+            String v = Units.compact(avg) + " / " + Units.compact(peak) + " · " + (cap > 0 ? Units.compact(cap) : "?");
+            c.textRight(c.fit(v, valueW, 0.65f), x + w, by + (bh - 7 * 0.65f) / 2, shed ? Theme.MUTED : status, 0.65f);
+            if (hover) planTooltip = planTooltip(snap, i);
+            planRowY[i] = ry + rowH / 2;
+            planRowX = bx + bw / 2;
+        }
+        float ly = rowsTop + 5 * rowH + 2;
+        c.text(c.fit(GridViews.t("gridwatch.plan.legend"), w, 0.58f), x, ly, Theme.MUTED, 0.58f);
+    }
+
+    private String[] planTooltip(GridSnapshot snap, int level) {
+        List<String> lines = new ArrayList<>();
+        lines.add(GridViews.t("gridwatch.plan.tip_title", level));
+        lines.add(GridViews.t("gridwatch.plan.tip_values", Units.rate(snap.planAvg[level]), Units.rate(snap.planPeak[level]),
+                snap.planCap[level] > 0 ? Units.rate(snap.planCap[level]) : "?"));
+        float avg = snap.planAvg[level], peak = snap.planPeak[level], cap = snap.planCap[level];
+        lines.add(GridViews.t(cap <= 0 ? "gridwatch.plan.verdict_unknown" : peak <= cap ? "gridwatch.plan.verdict_safe"
+                : avg <= cap ? "gridwatch.plan.verdict_stagger" : "gridwatch.plan.verdict_short"));
+        for (SegmentStat s : snap.segments) {
+            if (s.isRoot() || s.priority != level) continue;
+            lines.add("  " + GridViews.name(s) + ": Ø " + Units.compact(s.demandAvg) + " · ▲ " + Units.compact(s.demandPeak)
+                    + (s.genRate > 0 ? " · ⚡ " + Units.compact(s.genRate) : ""));
+            if (lines.size() > 12) break;
+        }
+        return lines.toArray(String[]::new);
     }
 
     private void renderRules(GuiCanvas c, GridSnapshot snap, int mx, int my) {

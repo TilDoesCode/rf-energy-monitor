@@ -187,7 +187,10 @@ public final class GridInstance {
 
     private void sample(long now) {
         samples++;
+        double lastFill = controlFill();
+        boolean starved = !Double.isNaN(lastFill) && lastFill < 1;
         for (Segment s : topo.segments) {
+            s.demandAvg = s.demandPeak = s.genAvg = s.planCap = 0;
             s.producers = s.consumers = s.storages = s.cables = s.others = 0;
             s.stored = s.capacity = 0;
             s.storageStored = s.storageCapacity = s.genStored = s.genCapacity = s.cableStored = s.cableCapacity = 0;
@@ -197,6 +200,8 @@ public final class GridInstance {
             java.util.Arrays.fill(s.capSources, 0);
         }
         dev.gridwatch.energy.GeneratorCapacity caps = dev.gridwatch.energy.GeneratorCapacity.get(server);
+        dev.gridwatch.energy.DemandData demandData = dev.gridwatch.energy.DemandData.get(server);
+        demandData.touched(now);
         java.util.Set<Integer> countedGroups = new java.util.HashSet<>();
         for (DeviceNode node : topo.nodes.values()) {
             if (node.role == Role.GRIDWATCH) continue;
@@ -226,6 +231,9 @@ public final class GridInstance {
                     seg.producers++;
                     seg.production += Math.max(0, node.rateOut - node.rateIn);
                     updateCapacity(node, level, caps);
+                    trackDemand(node, seg, demandData, now, starved, node.generation);
+                    seg.genAvg += node.avg >= 0 ? node.avg : node.generation;
+                    seg.planCap += node.genCapacity > 0 ? node.genCapacity : node.generation;
                     seg.capSources[node.capSource]++;
                     if (node.genCapacity > 0) seg.genRate += node.genCapacity;
                     seg.genStored += Math.max(0, node.stored);
@@ -233,7 +241,11 @@ public final class GridInstance {
                 }
                 case CONSUMER -> {
                     seg.consumers++;
-                    seg.consumption += Math.max(0, node.rateIn - node.rateOut);
+                    float use = Math.max(0, node.rateIn - node.rateOut);
+                    seg.consumption += use;
+                    trackDemand(node, seg, demandData, now, starved, use);
+                    seg.demandAvg += node.avg >= 0 ? node.avg : use;
+                    seg.demandPeak += Math.max(node.max, use);
                 }
                 case STORAGE -> {
                     seg.storages++;
@@ -249,7 +261,11 @@ public final class GridInstance {
                 }
                 default -> {
                     seg.others++;
-                    seg.consumption += Math.max(0, node.rateIn - node.rateOut);
+                    float use = Math.max(0, node.rateIn - node.rateOut);
+                    seg.consumption += use;
+                    trackDemand(node, seg, demandData, now, starved, use);
+                    seg.demandAvg += node.avg >= 0 ? node.avg : use;
+                    seg.demandPeak += Math.max(node.max, use);
                 }
             }
         }
@@ -312,6 +328,16 @@ public final class GridInstance {
      * Generation in the last second is what left the generator plus what it added to its own buffer (minus what it received), so a
      * generator emptying a full buffer faster than it generates does not inflate the measured peak.
      */
+    /** Adds a sample to the device's Ø/max window, but only while its network is supplied (not off, shed or with empty storage). */
+    private void trackDemand(DeviceNode node, Segment seg, dev.gridwatch.energy.DemandData data, long now, boolean starved, float value) {
+        if (node.demand == null) node.demand = data.stats(node.pos, BuiltInRegistries.BLOCK.getKey(node.block).toString(), now);
+        node.demand.lastSeen = now;
+        boolean supplied = !starved && (seg.isRoot() || !isManaged() || seg.on && seg.fed);
+        if (supplied) node.demand.add(value);
+        node.avg = node.demand.average();
+        node.max = node.demand.max();
+    }
+
     private static void updateCapacity(DeviceNode node, ServerLevel level, dev.gridwatch.energy.GeneratorCapacity caps) {
         String block = BuiltInRegistries.BLOCK.getKey(node.block).toString();
         long stored = Math.max(0, node.stored);
@@ -373,6 +399,10 @@ public final class GridInstance {
         s.subConsumption = s.consumption;
         s.subStorageStored = s.storageStored;
         s.subStorageCapacity = s.storageCapacity;
+        s.subDemandAvg = s.demandAvg;
+        s.subDemandPeak = s.demandPeak;
+        s.subGenAvg = s.genAvg;
+        s.demandNow = s.demandNow < 0 ? s.consumption : s.demandNow * 0.8 + s.consumption * 0.2;
         for (int c : s.children) {
             Segment ch = topo.segments.get(c);
             aggregate(ch);
@@ -385,7 +415,48 @@ public final class GridInstance {
             s.subConsumption += ch.subConsumption;
             s.subStorageStored += ch.subStorageStored;
             s.subStorageCapacity += ch.subStorageCapacity;
+            s.subDemandAvg += ch.subDemandAvg;
+            s.subDemandPeak += ch.subDemandPeak;
+            s.subGenAvg += ch.subGenAvg;
         }
+    }
+
+    // restart plan per priority level L: what runs with levels 0..L (expected demand, Ø, peak, generation capacity)
+    public final double[] planDemand = new double[LoadShedder.LEVELS], planAvg = new double[LoadShedder.LEVELS],
+            planPeak = new double[LoadShedder.LEVELS], planCap = new double[LoadShedder.LEVELS];
+
+    /**
+     * For every level L, sums the networks that would run if levels 0..L are on: the main grid, forced-on subnets, and subnets that
+     * want to run with priority <= L whose whole parent chain runs too. Running networks count with max(Ø, current), others with Ø.
+     */
+    void computePlan() {
+        java.util.Arrays.fill(planDemand, 0);
+        java.util.Arrays.fill(planAvg, 0);
+        java.util.Arrays.fill(planPeak, 0);
+        java.util.Arrays.fill(planCap, 0);
+        if (topo.segments.isEmpty()) return;
+        for (int level = 0; level < LoadShedder.LEVELS; level++) {
+            for (Segment s : topo.segments) {
+                if (!runsAt(s, level)) continue;
+                boolean runningNow = s.isRoot() || s.on && s.fed;
+                double now = Math.max(0, s.demandNow);
+                planDemand[level] += runningNow ? Math.max(s.demandAvg, now) : s.demandAvg;
+                planAvg[level] += s.demandAvg;
+                planPeak[level] += s.demandPeak;
+                planCap[level] += s.planCap;
+            }
+        }
+    }
+
+    private boolean runsAt(Segment s, int level) {
+        for (Segment c = s; c != null; c = c.parent >= 0 ? topo.segments.get(c.parent) : null) {
+            if (c.isRoot()) return true;
+            if (!c.wantOn) return false;
+            if (c.forced) continue;
+            PartitionBlockEntity lead = c.partition == null ? null : partition(c.partition);
+            if (lead != null && lead.priority() > level) return false;
+        }
+        return true;
     }
 
     private void runController(long now) {
@@ -398,7 +469,8 @@ public final class GridInstance {
             double fill = controlFill();
             balanceMode = Double.isNaN(fill);
             controllerEnabled = cbe.isSheddingEnabled();
-            shedFrom = cbe.updateShedding(fill, root.subProduction, root.subConsumption);
+            computePlan();
+            shedFrom = cbe.updateShedding(fill, root.subProduction, root.subConsumption, planDemand, planCap, now / 20);
             cbe.markControlling(now);
         }
         runControl(now);
@@ -418,12 +490,16 @@ public final class GridInstance {
         for (Segment s : topo.segments) {
             s.budget.max = 0;
             if (s.isRoot() || s.partition == null) {
+                s.wantOn = true;
+                s.forced = false;
                 s.on = true;
                 s.state = s.isRoot() ? SegmentStat.ROOT : SegmentStat.ON;
                 continue;
             }
             PartitionBlockEntity lead = partition(s.partition);
             if (lead == null) {
+                s.wantOn = true;
+                s.forced = false;
                 s.on = true;
                 s.state = SegmentStat.ON;
                 continue;
@@ -437,6 +513,9 @@ public final class GridInstance {
             long dayTime = lead.getLevel() == null ? 0 : lead.getLevel().getDayTime();
             boolean ruleOk = cbe == null || lead.rule().evaluate(controllerRedstone, dayTime, realMinute, fill);
             boolean shed = cbe != null && lead.priority() >= shedFrom;
+            s.wantOn = lead.manualOn() && rsOk && ruleOk;
+            s.forced = cbe != null && lead.override() != 0;
+            if (s.forced) s.wantOn = lead.override() == 1;
             s.on = lead.manualOn() && rsOk && ruleOk && !shed;
             s.state = !lead.manualOn() ? SegmentStat.MANUAL_OFF : !rsOk ? SegmentStat.REDSTONE_OFF : !ruleOk ? SegmentStat.RULE_OFF
                     : shed ? SegmentStat.SHED : SegmentStat.ON;
@@ -552,20 +631,34 @@ public final class GridInstance {
         return snapshot(focusId, rangeId, withDevices, 0);
     }
 
+    /** Current rate in the device's main direction: generation for producers, charge/discharge for storage, else consumption. */
+    public static float nowRate(DeviceNode n) {
+        return switch (n.role) {
+            case PRODUCER -> Math.max(0, n.rateOut - n.rateIn);
+            case STORAGE -> Math.abs(n.rateIn - n.rateOut);
+            default -> Math.max(0, n.rateIn - n.rateOut);
+        };
+    }
+
     static Comparator<DeviceNode> deviceOrder(int sort) {
         dev.gridwatch.data.DeviceSort key = dev.gridwatch.data.DeviceSort.byId(sort & 0x7F);
         boolean desc = (sort & 0x80) != 0;
         Comparator<DeviceNode> c = switch (key) {
             case NAME -> Comparator.comparing((DeviceNode n) -> BuiltInRegistries.BLOCK.getKey(n.block).getPath());
             case ROLE -> Comparator.comparingInt((DeviceNode n) -> n.role.ordinal());
-            case IN -> Comparator.comparingDouble((DeviceNode n) -> n.rateIn);
-            case OUT -> Comparator.comparingDouble((DeviceNode n) -> n.rateOut);
+            case NOW -> Comparator.comparingDouble(GridInstance::nowRate);
+            case AVG -> Comparator.comparingDouble((DeviceNode n) -> n.avg);
+            case MAX -> Comparator.comparingDouble((DeviceNode n) -> n.max);
             case STORED -> Comparator.comparingLong((DeviceNode n) -> n.stored);
             case CAPACITY -> Comparator.comparingDouble((DeviceNode n) -> n.genCapacity);
             case ACTIVITY -> Comparator.comparingDouble((DeviceNode n) -> n.rateIn + n.rateOut);
         };
         if (desc) c = c.reversed();
         return c.thenComparingDouble((DeviceNode n) -> -(n.rateIn + n.rateOut)).thenComparingLong(n -> n.pos.pos().asLong());
+    }
+
+    private static boolean hasDemand(DeviceNode n) {
+        return n.role != Role.STORAGE && n.role != Role.CABLE && n.role != Role.GRIDWATCH;
     }
 
     public GridSnapshot snapshot(long focusId, int rangeId, boolean withDevices, int sort) {
@@ -581,6 +674,16 @@ public final class GridInstance {
             snap.hysteresis = ctrl.hysteresis();
             snap.gridName = ctrl.gridName();
             snap.controllerEnabled = ctrl.isSheddingEnabled();
+            snap.shedMode = ctrl.mode();
+            snap.capThresholds = ctrl.capThresholds().clone();
+            snap.storageFrom = ctrl.storageFrom();
+            snap.capacityFrom = ctrl.capacityFrom();
+            for (int i = 0; i < 5; i++) {
+                snap.planDemand[i] = (float) planDemand[i];
+                snap.planAvg[i] = (float) planAvg[i];
+                snap.planPeak[i] = (float) planPeak[i];
+                snap.planCap[i] = (float) planCap[i];
+            }
         }
         snap.truncated = topo.truncated;
         snap.controlFill = (float) controlFill();
@@ -609,7 +712,8 @@ public final class GridInstance {
                 for (int i = 0; i < Math.min(256, list.size()); i++) {
                     DeviceNode n = list.get(i);
                     snap.devices.add(new DeviceStat(BuiltInRegistries.BLOCK.getKey(n.block).toString(), n.pos.pos(),
-                            (byte) n.role.ordinal(), n.rateIn, n.rateOut, n.stored, n.capacity, n.role == Role.PRODUCER ? n.genCapacity : -1, n.capSource));
+                            (byte) n.role.ordinal(), n.rateIn, n.rateOut, n.stored, n.capacity, n.role == Role.PRODUCER ? n.genCapacity : -1, n.capSource,
+                            hasDemand(n) ? n.avg : -1, hasDemand(n) ? n.max : -1));
                 }
             }
         }
@@ -660,6 +764,11 @@ public final class GridInstance {
         st.subConsumption = (float) s.subConsumption;
         st.storageStored = s.storageStored;
         st.genRate = (float) s.genRate;
+        st.demandAvg = (float) s.demandAvg;
+        st.demandPeak = (float) s.demandPeak;
+        st.genAvg = (float) s.genAvg;
+        st.subDemandAvg = (float) s.subDemandAvg;
+        st.subDemandPeak = (float) s.subDemandPeak;
         System.arraycopy(s.capSources, 0, st.capSources, 0, 4);
         st.storageCapacity = s.storageCapacity;
         st.genStored = s.genStored;

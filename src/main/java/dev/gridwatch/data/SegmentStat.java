@@ -42,6 +42,8 @@ public final class SegmentStat {
     public long storageStored, storageCapacity, genStored, genCapacity, cableStored, cableCapacity;
     /** Generation capacity of the own producers (FE/t) and producer counts per source: unknown, measured, mod, manual. */
     public float genRate;
+    /** Own consumers Σ Ø / Σ max (24 h of operation), own producers Σ Ø generation; sub* include nested subnets. */
+    public float demandAvg, demandPeak, genAvg, subDemandAvg, subDemandPeak;
     public final int[] capSources = new int[4];
 
     public int capKnown() {
@@ -125,6 +127,11 @@ public final class SegmentStat {
         buf.writeVarLong(cableStored);
         buf.writeVarLong(cableCapacity);
         buf.writeFloat(genRate);
+        buf.writeFloat(demandAvg);
+        buf.writeFloat(demandPeak);
+        buf.writeFloat(genAvg);
+        buf.writeFloat(subDemandAvg);
+        buf.writeFloat(subDemandPeak);
         for (int c : capSources) buf.writeVarInt(c);
         buf.writeVarInt(exchanges.size());
         for (Exchange e : exchanges) {
@@ -185,6 +192,11 @@ public final class SegmentStat {
         s.cableStored = buf.readVarLong();
         s.cableCapacity = buf.readVarLong();
         s.genRate = buf.readFloat();
+        s.demandAvg = buf.readFloat();
+        s.demandPeak = buf.readFloat();
+        s.genAvg = buf.readFloat();
+        s.subDemandAvg = buf.readFloat();
+        s.subDemandPeak = buf.readFloat();
         for (int i = 0; i < 4; i++) s.capSources[i] = buf.readVarInt();
         int ex = Math.min(buf.readVarInt(), 256);
         for (int i = 0; i < ex; i++) s.exchanges.add(new Exchange(buf.readLong(), buf.readFloat(), buf.readFloat()));

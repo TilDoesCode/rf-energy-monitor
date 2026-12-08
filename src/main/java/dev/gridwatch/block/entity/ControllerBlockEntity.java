@@ -17,10 +17,16 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public class ControllerBlockEntity extends BlockEntity {
     public static final int[] DEFAULT_THRESHOLDS = {0, 5, 15, 25, 40};
+    public static final int[] DEFAULT_CAP_THRESHOLDS = {0, 100, 95, 90, 80};
+    public static final int MODE_STORAGE = 0, MODE_CAPACITY = 1, MODE_BOTH = 2;
 
     private boolean sheddingEnabled = true;
     private final int[] thresholds = DEFAULT_THRESHOLDS.clone();
     private int hysteresis = 10;
+    private int mode = MODE_STORAGE;
+    private final int[] capThresholds = DEFAULT_CAP_THRESHOLDS.clone();
+    private final dev.gridwatch.logic.CapacityShedder capShedder = new dev.gridwatch.logic.CapacityShedder();
+    private int storageFrom = LoadShedder.NONE_SHED, capacityFrom = LoadShedder.NONE_SHED;
     private String gridName = "";
     private final LoadShedder shedder = new LoadShedder();
     private long lastControl = -1000;
@@ -45,9 +51,13 @@ public class ControllerBlockEntity extends BlockEntity {
         return sheddingEnabled;
     }
 
-    public int updateShedding(double fill, double production, double consumption) {
-        int from = sheddingEnabled ? shedder.update(thresholds, hysteresis, fill, production, consumption) : LoadShedder.NONE_SHED;
-        if (!sheddingEnabled) shedder.reset();
+    /** Runs the deciders of the active mode; in "both" the stricter one wins. */
+    public int updateShedding(double fill, double production, double consumption, double[] planDemand, double[] planCapacity, long seconds) {
+        storageFrom = sheddingEnabled && mode != MODE_CAPACITY ? shedder.update(thresholds, hysteresis, fill, production, consumption) : LoadShedder.NONE_SHED;
+        capacityFrom = sheddingEnabled && mode != MODE_STORAGE ? capShedder.update(capThresholds, hysteresis, planDemand, planCapacity, seconds) : LoadShedder.NONE_SHED;
+        if (!sheddingEnabled || mode == MODE_CAPACITY) shedder.reset();
+        if (!sheddingEnabled || mode == MODE_STORAGE) capShedder.reset();
+        int from = Math.min(storageFrom, capacityFrom);
         if (from != lastShedFrom) {
             lastShedFrom = from;
             sync();
@@ -61,6 +71,29 @@ public class ControllerBlockEntity extends BlockEntity {
 
     public int[] thresholds() {
         return thresholds;
+    }
+
+    public int[] capThresholds() {
+        return capThresholds;
+    }
+
+    public int mode() {
+        return mode;
+    }
+
+    public int storageFrom() {
+        return storageFrom;
+    }
+
+    public int capacityFrom() {
+        return capacityFrom;
+    }
+
+    public void configureCapacity(int newMode, int[] newCapThresholds) {
+        mode = clamp(newMode, 0, 2);
+        for (int i = 0; i < capThresholds.length && i < newCapThresholds.length; i++) capThresholds[i] = i == 0 ? 0 : clamp(newCapThresholds[i], 0, 200);
+        setChanged();
+        sync();
     }
 
     public int hysteresis() {
@@ -99,6 +132,8 @@ public class ControllerBlockEntity extends BlockEntity {
         tag.putBoolean("shedding", sheddingEnabled);
         tag.putIntArray("thresholds", thresholds);
         tag.putInt("hysteresis", hysteresis);
+        tag.putInt("mode", mode);
+        tag.putIntArray("capThresholds", capThresholds);
         tag.putString("name", gridName);
         tag.putInt("shedFrom", lastShedFrom);
     }
@@ -110,6 +145,9 @@ public class ControllerBlockEntity extends BlockEntity {
         int[] t = tag.getIntArray("thresholds");
         for (int i = 0; i < Math.min(t.length, thresholds.length); i++) thresholds[i] = t[i];
         if (tag.contains("hysteresis")) hysteresis = tag.getInt("hysteresis");
+        if (tag.contains("mode")) mode = clamp(tag.getInt("mode"), 0, 2);
+        int[] ct = tag.getIntArray("capThresholds");
+        for (int i = 0; i < Math.min(ct.length, capThresholds.length); i++) capThresholds[i] = ct[i];
         gridName = tag.getString("name");
         if (tag.contains("shedFrom")) lastShedFrom = tag.getInt("shedFrom");
     }

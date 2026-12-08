@@ -135,6 +135,10 @@ public final class MapPanel {
         cols.add(Theme.PRODUCTION);
         rows.add(new String[]{GridViews.t("gridwatch.stat.consumption"), Units.rate(s.consumption)});
         cols.add(Theme.CONSUMPTION);
+        if (s.consumers + s.others > 0) {
+            rows.add(new String[]{GridViews.t("gridwatch.stat.demand_short"), Units.compact(s.demandAvg) + " / " + Units.rate(s.demandPeak)});
+            cols.add(Theme.MUTED);
+        }
         rows.add(new String[]{GridViews.t("gridwatch.stat.flow_in"), Units.rate(s.flowIn)});
         cols.add(Theme.INFLOW);
         rows.add(new String[]{GridViews.t("gridwatch.stat.flow_out"), Units.rate(s.flowOut)});

@@ -37,7 +37,14 @@ public final class DeviceNode {
     public float generation, peak, nominal = -1, manual = -1;
     long prevStored = -1;
 
+    // Ø / max over the last ~24 h of operation: consumption for consumers, generation for producers (-1 = no data yet)
+    public dev.gridwatch.logic.DemandStats demand;
+    public float avg = -1, max = -1;
+
     void inherit(DeviceNode old) {
+        demand = old.demand;
+        avg = old.avg;
+        max = old.max;
         genCapacity = old.genCapacity;
         capSource = old.capSource;
         generation = old.generation;

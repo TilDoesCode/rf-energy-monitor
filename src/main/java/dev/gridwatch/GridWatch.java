@@ -64,6 +64,7 @@ public class GridWatch {
             if (e.getLevel() instanceof Level l && !l.isClientSide() && l.getServer() != null) {
                 WirelessLinks.get(l.getServer()).remove(GlobalPos.of(l.dimension(), e.getPos()));
                 dev.gridwatch.energy.GeneratorCapacity.get(l.getServer()).remove(GlobalPos.of(l.dimension(), e.getPos()));
+                dev.gridwatch.energy.DemandData.get(l.getServer()).remove(GlobalPos.of(l.dimension(), e.getPos()));
             }
         });
     }

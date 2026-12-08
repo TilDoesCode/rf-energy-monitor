@@ -149,4 +149,50 @@ class LogicTest {
         assertEquals(-1, Units.parse("-5"), 1e-9);
         assertEquals(-1, Units.parse("k"), 1e-9);
     }
+
+    @Test
+    void demandStatsWindowAndEncoding() {
+        DemandStats d = new DemandStats();
+        assertEquals(-1, d.average(), 1e-6);
+        assertEquals(-1, d.max(), 1e-6);
+        for (int i = 0; i < 10; i++) d.add(i < 5 ? 100 : 300);
+        assertEquals(200, d.average(), 1e-4);
+        assertEquals(300, d.max(), 1e-4);
+        d.add(-50);
+        assertEquals(2000f / 11, d.average(), 1e-3);
+        DemandStats copy = DemandStats.decode(d.encode());
+        assertEquals(d.average(), copy.average(), 1e-6);
+        assertEquals(d.max(), copy.max(), 1e-6);
+        assertEquals(d.samples(), copy.samples());
+        for (int i = 0; i < DemandStats.SAMPLES_PER_BUCKET * DemandStats.BUCKETS; i++) d.add(10);
+        assertEquals(10, d.average(), 1e-4, "the old peak must leave the 24 h window");
+        assertEquals(10, d.max(), 1e-4);
+        assertEquals(-1, DemandStats.decode(new int[]{1, 2, 3}).average(), 1e-6);
+    }
+
+    @Test
+    void capacityShedderShedsByLevelHoldsAndRestores() {
+        CapacityShedder c = new CapacityShedder();
+        int[] t = {0, 100, 95, 90, 80};
+        double[] cap = {300, 300, 300, 300, 300};
+        double[] demand = {50, 100, 150, 200, 350};
+        assertEquals(4, c.update(t, 10, demand, cap, 0), "350 > 80 % of 300 sheds level 4");
+        demand = new double[]{50, 100, 150, 280, 430};
+        assertEquals(3, c.update(t, 10, demand, cap, 5), "280 > 90 % of 300 sheds level 3 at once");
+        demand = new double[]{50, 100, 150, 200, 350};
+        assertEquals(3, c.update(t, 10, demand, cap, 20), "no restore before the hold time");
+        assertEquals(4, c.update(t, 10, demand, cap, 40), "level 3 back: 200 <= 80 % of 300");
+        assertEquals(4, c.update(t, 10, demand, cap, 200), "level 4 stays off while its demand does not fit");
+        demand = new double[]{50, 100, 150, 200, 215};
+        assertEquals(4, c.update(t, 10, demand, cap, 300), "215 is below 80 % but above 80 - 10 % hysteresis");
+        demand = new double[]{50, 100, 150, 200, 205};
+        assertEquals(LoadShedder.NONE_SHED, c.update(t, 10, demand, cap, 400));
+        double[] none = {0, 0, 0, 0, 0};
+        assertEquals(LoadShedder.NONE_SHED, c.update(t, 10, new double[]{0, 0, 0, 0, 900}, none, 500), "unknown capacity never sheds");
+        double[] growing = {300, 300, 300, 800, 800};
+        c.reset();
+        assertEquals(LoadShedder.NONE_SHED, c.update(t, 10, new double[]{50, 100, 150, 500, 600}, growing, 0),
+                "a subnet's own generators count once it runs");
+        assertEquals(LoadShedder.NONE_SHED, c.update(new int[]{0, 0, 0, 0, 0}, 10, new double[]{900, 900, 900, 900, 900}, cap, 0), "all levels disabled");
+    }
 }

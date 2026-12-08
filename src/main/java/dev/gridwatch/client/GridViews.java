@@ -104,7 +104,10 @@ public final class GridViews {
             float tx = x + col * (tileW + pad), ty = y + row * (tileH + pad);
             c.rect(tx, ty, tx + tileW, ty + tileH, Theme.PANEL_HI, Canvas.L_PANEL);
             c.rect(tx, ty, tx + 2 * ts, ty + tileH, colors[i], Canvas.L_FILL);
-            c.text(c.fit(tiles[i][0], tileW - 8 * ts, ts * 0.85f), tx + 6 * ts, ty + 4 * ts, Theme.MUTED, ts * 0.85f);
+            String sub = i < 2 ? (i == 0 ? genSub(seg) : useSub(seg)) : null;
+            float subW = sub == null ? 0 : Math.min(c.textWidth(sub, ts * 0.65f), tileW * 0.55f) + 4 * ts;
+            c.text(c.fit(tiles[i][0], tileW - 8 * ts - subW, ts * 0.85f), tx + 6 * ts, ty + 4 * ts, Theme.MUTED, ts * 0.85f);
+            if (sub != null) c.textRight(c.fit(sub, tileW * 0.55f, ts * 0.65f), tx + tileW - 4 * ts, ty + 4.8f * ts, Theme.MUTED, ts * 0.65f);
             c.text(c.fit(tiles[i][1], tileW - 8 * ts, ts * 1.25f), tx + 6 * ts, ty + 4 * ts + lh, Theme.TEXT, ts * 1.25f);
         }
         float by = y + rows * (tileH + pad);
@@ -168,7 +171,10 @@ public final class GridViews {
             float tx = x + col * (tileW + pad), ty = y + row * (tileH + pad);
             c.rect(tx, ty, tx + tileW, ty + tileH, Theme.PANEL_HI, Canvas.L_PANEL);
             c.rect(tx, ty, tx + 2 * ts, ty + tileH, colors[i], Canvas.L_FILL);
-            c.text(c.fit(tiles[i][0], tileW - 8 * ts, ts * 0.85f), tx + 6 * ts, ty + 4 * ts, Theme.MUTED, ts * 0.85f);
+            String sub = i < 2 ? (i == 0 ? genSub(seg) : useSub(seg)) : null;
+            float subW = sub == null ? 0 : Math.min(c.textWidth(sub, ts * 0.65f), tileW * 0.55f) + 4 * ts;
+            c.text(c.fit(tiles[i][0], tileW - 8 * ts - subW, ts * 0.85f), tx + 6 * ts, ty + 4 * ts, Theme.MUTED, ts * 0.85f);
+            if (sub != null) c.textRight(c.fit(sub, tileW * 0.55f, ts * 0.65f), tx + tileW - 4 * ts, ty + 4.8f * ts, Theme.MUTED, ts * 0.65f);
             c.text(c.fit(tiles[i][1], tileW - 8 * ts, ts * 1.25f), tx + 6 * ts, ty + 4 * ts + lh, Theme.TEXT, ts * 1.25f);
         }
         float by = y + rows * (tileH + pad);
@@ -233,6 +239,16 @@ public final class GridViews {
             lx += lw + 4 * ts;
         }
         return ly + 8 * ts;
+    }
+
+    /** "Ø 340 · ▲ 820" for the consumption tile: Ø and peak (all at once) over the last 24 h of operation. */
+    public static String useSub(SegmentStat s) {
+        if (s.consumers + s.others == 0 && s.demandAvg <= 0) return null;
+        return "Ø " + Units.compact(s.demandAvg) + " · ▲ " + Units.compact(s.demandPeak);
+    }
+
+    public static String genSub(SegmentStat s) {
+        return s.producers == 0 ? null : "Ø " + Units.compact(s.genAvg);
     }
 
     /** "storage blocks X · generators Y · cables Z" for the buffers that are present. */

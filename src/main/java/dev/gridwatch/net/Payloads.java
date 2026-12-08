@@ -108,7 +108,8 @@ public final class Payloads {
         }
     }
 
-    public record ControllerConfig(BlockPos pos, boolean enabled, int[] thresholds, int hysteresis, String name) implements CustomPacketPayload {
+    public record ControllerConfig(BlockPos pos, boolean enabled, int[] thresholds, int hysteresis, String name, int mode,
+                                   int[] capThresholds) implements CustomPacketPayload {
         public static final Type<ControllerConfig> TYPE = typeOf("controller_config");
         public static final StreamCodec<FriendlyByteBuf, ControllerConfig> CODEC = StreamCodec.of(
                 (b, p) -> {
@@ -117,8 +118,11 @@ public final class Payloads {
                     b.writeVarIntArray(p.thresholds);
                     b.writeByte(p.hysteresis);
                     b.writeUtf(p.name, 32);
+                    b.writeByte(p.mode);
+                    b.writeVarIntArray(p.capThresholds);
                 },
-                b -> new ControllerConfig(b.readBlockPos(), b.readBoolean(), b.readVarIntArray(8), b.readByte(), b.readUtf(32)));
+                b -> new ControllerConfig(b.readBlockPos(), b.readBoolean(), b.readVarIntArray(8), b.readByte(), b.readUtf(32), b.readByte(),
+                        b.readVarIntArray(8)));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -279,7 +283,7 @@ public final class Payloads {
 
     public record BlockInfo(BlockPos pos, boolean energy, String blockId, int role, float in, float out, int stored, int capacity,
                             String segment, int color, int channel, float generation, float peak, float nominal, float manual,
-                            float effective, int source) implements CustomPacketPayload {
+                            float effective, int source, float avg, float max) implements CustomPacketPayload {
         public static final Type<BlockInfo> TYPE = typeOf("block_info");
         public static final StreamCodec<FriendlyByteBuf, BlockInfo> CODEC = StreamCodec.of((b, p) -> {
             b.writeBlockPos(p.pos);
@@ -299,9 +303,11 @@ public final class Payloads {
             b.writeFloat(p.manual);
             b.writeFloat(p.effective);
             b.writeByte(p.source);
+            b.writeFloat(p.avg);
+            b.writeFloat(p.max);
         }, b -> new BlockInfo(b.readBlockPos(), b.readBoolean(), b.readUtf(128), b.readByte(), b.readFloat(), b.readFloat(), b.readVarInt(),
                 b.readVarInt(), b.readUtf(64), b.readInt(), b.readVarInt(), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(),
-                b.readFloat(), b.readByte()));
+                b.readFloat(), b.readByte(), b.readFloat(), b.readFloat()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -311,7 +317,7 @@ public final class Payloads {
 
     /** action: 0 = set manual value, 1 = clear manual value, 2 = reset measured peak, 3 = toggle wireless channel of the held analyzer. */
     public record BlockAction(BlockPos pos, @org.jetbrains.annotations.Nullable BlockPos via, int action, float value) implements CustomPacketPayload {
-        public static final int SET = 0, CLEAR = 1, RESET_PEAK = 2, TOGGLE_CHANNEL = 3;
+        public static final int SET = 0, CLEAR = 1, RESET_PEAK = 2, TOGGLE_CHANNEL = 3, RESET_STATS = 4;
         public static final Type<BlockAction> TYPE = typeOf("block_action");
         public static final StreamCodec<FriendlyByteBuf, BlockAction> CODEC = StreamCodec.of((b, p) -> {
             b.writeBlockPos(p.pos);

@@ -22,7 +22,7 @@ public class BlockScreen extends BaseGridScreen {
     @Nullable
     private final Screen parent;
     private EditBox valueBox;
-    private Button applyBtn, autoBtn, resetBtn, channelBtn;
+    private Button applyBtn, autoBtn, resetBtn, channelBtn, statsBtn;
     private String error = "";
     private String draft;
     private int ticks;
@@ -55,7 +55,7 @@ public class BlockScreen extends BaseGridScreen {
     @Override
     protected void init() {
         w = Math.min(300, width - 16);
-        h = Math.min(214, height - 16);
+        h = Math.min(226, height - 16);
         left = (width - w) / 2;
         top = (height - h) / 2;
         clearWidgets();
@@ -70,7 +70,7 @@ public class BlockScreen extends BaseGridScreen {
     @Override
     protected void initWidgets() {
         int x = left + 10, bottom = top + h - 24;
-        int capY = contentTop() + 110;
+        int capY = contentTop() + 122;
         valueBox = new EditBox(font, x + 84, capY, 70, 14, Component.translatable("gridwatch.block.enter"));
         valueBox.setMaxLength(16);
         valueBox.setHint(Component.translatable("gridwatch.block.hint").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
@@ -85,6 +85,8 @@ public class BlockScreen extends BaseGridScreen {
                 .bounds(x, capY + 20, BTN_W, 16).build());
         resetBtn = addRenderableWidget(Button.builder(Component.translatable("gridwatch.block.reset_peak"), b -> send(Payloads.BlockAction.RESET_PEAK, 0))
                 .bounds(x + BTN_W + 4, capY + 20, BTN_W + 30, 16).build());
+        statsBtn = addRenderableWidget(Button.builder(Component.translatable("gridwatch.block.reset_stats"), b -> send(Payloads.BlockAction.RESET_STATS, 0))
+                .bounds(x, contentTop() + 90, BTN_W + 30, 16).build());
         channelBtn = addRenderableWidget(Button.builder(Component.empty(), b -> send(Payloads.BlockAction.TOGGLE_CHANNEL, 0))
                 .bounds(x, bottom, 170, 16).build());
         addRenderableWidget(Button.builder(Component.translatable(parent != null ? "gridwatch.block.back" : "gridwatch.block.close"), b -> onClose())
@@ -98,6 +100,9 @@ public class BlockScreen extends BaseGridScreen {
         valueBox.visible = applyBtn.visible = autoBtn.visible = resetBtn.visible = gen;
         autoBtn.active = i != null && i.manual() >= 0;
         resetBtn.active = i != null && i.peak() > 0;
+        Role r = i == null ? Role.UNKNOWN : Role.byId(i.role());
+        statsBtn.visible = !gen && i != null && r != Role.STORAGE && r != Role.CABLE && r != Role.GRIDWATCH && r != Role.UNKNOWN;
+        statsBtn.active = i != null && i.avg() >= 0;
         ItemStack held = analyzer();
         channelBtn.visible = held != null && i != null && i.energy() && via == null;
         if (held != null && i != null) {
@@ -169,15 +174,20 @@ public class BlockScreen extends BaseGridScreen {
         String net = i.segment().isEmpty() ? GridViews.t("gridwatch.xray.untracked") : GridViews.t("gridwatch.analyzer.part_of", i.segment());
         c.text(c.fit(net + "  ·  " + pos.toShortString(), cw - 10, 0.7f), x + 7, y + 13, Theme.MUTED, 0.7f);
         float ry = y + 28;
-        c.rect(x, ry, x + cw, ry + 30, Theme.PANEL, Canvas.L_PANEL);
+        c.rect(x, ry, x + cw, ry + 42, Theme.PANEL, Canvas.L_PANEL);
         c.text(GridViews.t("gridwatch.devices.out") + ": " + Units.rate(i.out()), x + 5, ry + 4, i.out() > 0 ? Theme.PRODUCTION : Theme.MUTED, 0.8f);
         c.text(GridViews.t("gridwatch.devices.in") + ": " + Units.rate(i.in()), x + cw / 2, ry + 4, i.in() > 0 ? Theme.CONSUMPTION : Theme.MUTED, 0.8f);
         String stored = i.capacity() > 0 ? Units.energy(i.stored()) + " / " + Units.energy(i.capacity()) : "—";
         c.text(GridViews.t("gridwatch.devices.stored") + ": " + stored, x + 5, ry + 16, Theme.STORAGE, 0.8f);
         if (i.channel() > 0) c.text(GridViews.t("gridwatch.analyzer.on_channel", i.channel()), x + cw / 2, ry + 16, Theme.FLOW, 0.8f);
-        float cy = ry + 36;
+        boolean stats = role != Role.STORAGE && role != Role.CABLE && role != Role.GRIDWATCH && role != Role.UNKNOWN;
+        String statLine = !stats ? GridViews.t("gridwatch.block.stats_none_role")
+                : i.avg() < 0 ? GridViews.t("gridwatch.block.stats_pending")
+                : GridViews.t(producer() ? "gridwatch.block.stats_gen" : "gridwatch.block.stats_use", Units.rate(i.avg()), Units.rate(i.max()));
+        c.text(c.fit(statLine, cw - 10, 0.8f), x + 5, ry + 28, stats && i.avg() >= 0 ? Theme.TEXT : Theme.MUTED, 0.8f);
+        float cy = ry + 48;
         if (!producer()) {
-            c.text(c.fit(GridViews.t("gridwatch.block.only_generators"), cw, 0.75f), x, cy, Theme.MUTED, 0.75f);
+            c.text(c.fit(GridViews.t("gridwatch.block.only_generators"), cw, 0.7f), x, cy, Theme.MUTED, 0.7f);
             return;
         }
         c.text(GridViews.t("gridwatch.block.capacity"), x, cy, Theme.TEXT, 0.9f);

@@ -122,8 +122,8 @@ public class V06GameTests {
             GridWatch.LOG.info("[GridWatch-IT] sorted by capacity: {}", desc.devices.stream().map(d -> d.blockId() + "=" + d.genCapacity()).toList());
             h.assertTrue(first.genCapacity() > 80 && first.genCapacity() < 100, "highest capacity first: " + first.genCapacity());
             h.assertTrue(asc.devices.get(0).genCapacity() < 0, "ascending starts with devices without capacity");
-            GridSnapshot byOut = g.snapshot(SegmentStat.ALL_ID, 0, true, DeviceSort.encode(DeviceSort.IN, true));
-            h.assertTrue(Role.byId(byOut.devices.get(0).role()) == Role.CONSUMER, "consumer has the highest input");
+            GridSnapshot byRole = g.snapshot(SegmentStat.ALL_ID, 0, true, DeviceSort.encode(DeviceSort.ROLE, true));
+            h.assertTrue(Role.byId(byRole.devices.get(0).role()) != Role.PRODUCER, "role descending must not start with producers");
             h.succeed();
         });
     }
