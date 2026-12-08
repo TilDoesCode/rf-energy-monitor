@@ -49,14 +49,15 @@ public final class FlowTracker {
         }
     }
 
-    public record TickerState(ResourceKey<Level> dim, long pos, boolean active) {
+    public record TickerState(ResourceKey<Level> dim, long pos, boolean active, long[] pending) {
     }
 
     public static TickerState pushTicker(ResourceKey<Level> dim, BlockPos pos) {
-        TickerState prev = new TickerState(tickerDim, tickerPos, hasTicker);
+        TickerState prev = new TickerState(tickerDim, tickerPos, hasTicker, new long[]{selfOut, selfIn, pushedOut, pulledIn});
         tickerDim = dim;
         tickerPos = pos.asLong();
         hasTicker = true;
+        selfOut = selfIn = pushedOut = pulledIn = 0;
         return prev;
     }
 
@@ -64,13 +65,22 @@ public final class FlowTracker {
         tickerDim = prev.dim();
         tickerPos = prev.pos();
         hasTicker = prev.active();
+        selfOut = prev.pending()[0];
+        selfIn = prev.pending()[1];
+        pushedOut = prev.pending()[2];
+        pulledIn = prev.pending()[3];
     }
+
+    // A ticking block that moves energy through its own (tracked) capability and the neighbour's reports the same energy twice,
+    // in either order; these pools of the current tick let the second report cancel against the first.
+    private static long selfOut, selfIn, pushedOut, pulledIn;
 
     public static void beginTicker(ResourceKey<Level> dim, BlockPos pos) {
         if (!onServerThread()) return;
         tickerDim = dim;
         tickerPos = pos.asLong();
         hasTicker = true;
+        selfOut = selfIn = pushedOut = pulledIn = 0;
     }
 
     public static void endTicker() {
@@ -80,14 +90,38 @@ public final class FlowTracker {
 
     public static void onReceive(ResourceKey<Level> dim, long pos, long amount) {
         if (!onServerThread()) return;
+        boolean ticker = hasTicker && tickerDim == dim;
+        if (ticker && tickerPos == pos) {
+            long fresh = amount - Math.min(amount, pulledIn);
+            pulledIn -= amount - fresh;
+            counter(dim, pos).in += fresh;
+            selfIn += fresh;
+            return;
+        }
         counter(dim, pos).in += amount;
-        if (hasTicker && tickerDim == dim && tickerPos != pos) counter(dim, tickerPos).out += amount;
+        if (!ticker) return;
+        long fresh = amount - Math.min(amount, selfOut);
+        selfOut -= amount - fresh;
+        counter(dim, tickerPos).out += fresh;
+        pushedOut += fresh;
     }
 
     public static void onExtract(ResourceKey<Level> dim, long pos, long amount) {
         if (!onServerThread()) return;
+        boolean ticker = hasTicker && tickerDim == dim;
+        if (ticker && tickerPos == pos) {
+            long fresh = amount - Math.min(amount, pushedOut);
+            pushedOut -= amount - fresh;
+            counter(dim, pos).out += fresh;
+            selfOut += fresh;
+            return;
+        }
         counter(dim, pos).out += amount;
-        if (hasTicker && tickerDim == dim && tickerPos != pos) counter(dim, tickerPos).in += amount;
+        if (!ticker) return;
+        long fresh = amount - Math.min(amount, selfIn);
+        selfIn -= amount - fresh;
+        counter(dim, tickerPos).in += fresh;
+        pulledIn += fresh;
     }
 
     private static Counter counter(ResourceKey<Level> dim, long pos) {

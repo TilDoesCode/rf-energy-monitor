@@ -25,7 +25,7 @@ public final class CapacityViews {
     public static String sourceMark(byte source) {
         return switch (source) {
             case GeneratorCapacity.SRC_MANUAL -> "✎";
-            case GeneratorCapacity.SRC_MOD -> "⚙";
+            case GeneratorCapacity.SRC_MOD -> "★";
             case GeneratorCapacity.SRC_MEASURED -> "~";
             default -> "?";
         };

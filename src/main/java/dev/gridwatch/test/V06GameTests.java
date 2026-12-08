@@ -154,6 +154,9 @@ public class V06GameTests {
             h.assertTrue(powah != null && Math.abs(powah.nominal - 20) < 0.01f && powah.capSource == GeneratorCapacity.SRC_MOD, "powah nominal");
             h.assertTrue(heat != null && heat.nominal > 0 && heat.capSource == GeneratorCapacity.SRC_MOD, "heat nominal");
             h.assertTrue(cyc != null && cyc.nominal < 0 && cyc.capSource != GeneratorCapacity.SRC_MOD, "cyclic must not report a nominal value");
+            GridWatch.LOG.info("[GridWatch-IT] cyclic fuel generator unfuelled: peak {} gen {} in {} out {} stored {}", cyc.peak, cyc.generation, cyc.rateIn, cyc.rateOut, cyc.stored);
+            h.assertTrue(cyc.rateOut <= cyc.rateIn * 1.05f + 1, "pass-through must not be counted twice: in " + cyc.rateIn + " out " + cyc.rateOut);
+            h.assertTrue(cyc.peak < 1, "an unfuelled generator that only passes energy through must not get a measured capacity: " + cyc.peak);
             h.succeed();
         });
     }

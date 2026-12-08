@@ -119,16 +119,7 @@ public final class GridViews {
             if (!Float.isNaN(fill)) c.rect(x, barY, x + w * Math.min(1, fill / 100f), barY + 5 * ts, Theme.STORAGE, Canvas.L_FILL);
             by = barY + 9 * ts;
         }
-        if (seg.producers > 0 && by + lh * 1.6f < y + h) {
-            String label = CapacityViews.utilisationLabel(seg);
-            c.text(c.fit(label, w * 0.6f, ts * 0.85f), x, by, Theme.MUTED, ts * 0.85f);
-            String src = CapacityViews.sources(seg);
-            c.textRight(c.fit(src, w - Math.min(c.textWidth(label, ts * 0.85f), w * 0.6f) - 10 * ts, ts * 0.75f), x + w, by + ts, Theme.MUTED, ts * 0.75f);
-            float barY = by + lh, u = seg.utilisation();
-            c.rect(x, barY, x + w, barY + 5 * ts, Theme.PANEL_HI, Canvas.L_PANEL);
-            if (!Float.isNaN(u)) c.rect(x, barY, x + w * Math.min(1, u / 100f), barY + 5 * ts, u > 95 ? Theme.WARN : Theme.PRODUCTION, Canvas.L_FILL);
-            by = barY + 9 * ts;
-        }
+        if (seg.producers > 0 && by + lh * 1.6f < y + h) by = utilisationRow(c, seg, x, by, w, ts);
         String exchange = exchangeLine(snap, seg);
         if (!exchange.isEmpty() && by + lh < y + h) {
             c.text(c.fit(exchange, w, ts * 0.8f), x, by, Theme.FLOW, ts * 0.8f);
@@ -192,6 +183,7 @@ public final class GridViews {
             if (!Float.isNaN(fill)) c.rect(x, barY, x + w * Math.min(1, fill / 100f), barY + 5 * ts, Theme.STORAGE, Canvas.L_FILL);
             by = barY + 9 * ts;
         }
+        if (seg.producers > 0 && by + lh * 1.6f < y + h) by = utilisationRow(c, seg, x, by, w, ts);
         if (snap.segments.size() > 1 && by + lh * 2.4f < y + h) {
             by = shareBar(c, snap, x, by, w, ts) + 2 * ts;
         }
@@ -200,6 +192,19 @@ public final class GridViews {
             by += lh;
         }
         if (y + h - by > 40 * ts) powerGraph(c, snap, x, by + 2 * ts, w, y + h - by - 2 * ts, ts);
+    }
+
+    /** "Generator load: 41 % · 340 of 820 FE/t" with a bar and the capacity sources; returns the y below it. */
+    private static float utilisationRow(Canvas c, SegmentStat seg, float x, float by, float w, float ts) {
+        float lh = 10 * ts;
+        String label = CapacityViews.utilisationLabel(seg);
+        c.text(c.fit(label, w * 0.6f, ts * 0.85f), x, by, Theme.MUTED, ts * 0.85f);
+        String src = CapacityViews.sources(seg);
+        c.textRight(c.fit(src, w - Math.min(c.textWidth(label, ts * 0.85f), w * 0.6f) - 10 * ts, ts * 0.75f), x + w, by + ts, Theme.MUTED, ts * 0.75f);
+        float barY = by + lh, u = seg.utilisation();
+        c.rect(x, barY, x + w, barY + 5 * ts, Theme.PANEL_HI, Canvas.L_PANEL);
+        if (!Float.isNaN(u)) c.rect(x, barY, x + w * Math.min(1, u / 100f), barY + 5 * ts, u > 95 ? Theme.WARN : Theme.PRODUCTION, Canvas.L_FILL);
+        return barY + 9 * ts;
     }
 
     /** Stacked bar "consumption by network" with a legend of the biggest shares; returns the y below it. */
@@ -309,10 +314,11 @@ public final class GridViews {
             if (min < 0) min = -niceCeil(-min * 1.1f);
         }
         float span = max - min;
-        for (int i = 0; i <= 4; i++) {
-            float gy = py + ph * i / 4f;
+        int steps = Math.max(1, Math.min(4, (int) (ph / (lh * 1.1f))));
+        for (int i = 0; i <= steps; i++) {
+            float gy = py + ph * i / steps;
             c.rect(px, gy - 0.5f * ts, px + pw, gy + 0.5f * ts, Theme.GRID, Canvas.L_FILL);
-            float v = max - span * i / 4f;
+            float v = max - span * i / steps;
             String lab = percent ? Math.round(v) + "%" : Units.compact(v);
             c.textRight(lab, px - 3 * ts, gy - lh * 0.4f, Theme.MUTED, ts * 0.75f);
         }

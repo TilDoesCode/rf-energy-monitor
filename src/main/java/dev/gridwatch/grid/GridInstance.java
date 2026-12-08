@@ -224,7 +224,7 @@ public final class GridInstance {
             switch (node.role) {
                 case PRODUCER -> {
                     seg.producers++;
-                    seg.production += node.rateOut;
+                    seg.production += Math.max(0, node.rateOut - node.rateIn);
                     updateCapacity(node, level, caps);
                     seg.capSources[node.capSource]++;
                     if (node.genCapacity > 0) seg.genRate += node.genCapacity;
@@ -233,7 +233,7 @@ public final class GridInstance {
                 }
                 case CONSUMER -> {
                     seg.consumers++;
-                    seg.consumption += node.rateIn;
+                    seg.consumption += Math.max(0, node.rateIn - node.rateOut);
                 }
                 case STORAGE -> {
                     seg.storages++;
@@ -317,7 +317,8 @@ public final class GridInstance {
         long stored = Math.max(0, node.stored);
         if (node.prevStored >= 0) {
             node.generation = Math.max(0, node.rateOut - node.rateIn + (stored - node.prevStored) / (float) SAMPLE_TICKS);
-            caps.notePeak(node.pos, block, node.generation);
+            boolean passThrough = node.rateIn > 0.5f && node.rateIn > node.rateOut * 0.02f;
+            if (!passThrough) caps.notePeak(node.pos, block, node.generation);
         }
         node.prevStored = stored;
         resolveCapacity(node, level, caps, block);

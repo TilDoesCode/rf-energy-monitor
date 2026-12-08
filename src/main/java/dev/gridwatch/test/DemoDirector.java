@@ -104,6 +104,36 @@ public final class DemoDirector {
         wait(40);
     }
 
+    /** Turns the client camera to the centre of the given world block (accounts for the current eye height, e.g. sneaking). */
+    private static void aimAt(BlockPos target) {
+        var p = Minecraft.getInstance().player;
+        if (p == null) return;
+        var eye = p.getEyePosition();
+        double dx = target.getX() + 0.5 - eye.x, dy = target.getY() + 0.5 - eye.y, dz = target.getZ() + 0.5 - eye.z;
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)), pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+        p.setYRot(yaw);
+        p.setXRot(pitch);
+        p.yRotO = yaw;
+        p.xRotO = pitch;
+        p.setYHeadRot(yaw);
+    }
+
+    /** Teleports to the offset and faces the centre of the given world block. */
+    private static void tpLookAt(double x, double y, double z, BlockPos target) {
+        steps.add(() -> {
+            var server = Minecraft.getInstance().getSingleplayerServer();
+            server.execute(() -> {
+                ServerPlayer sp = server.getPlayerList().getPlayers().get(0);
+                double ex = origin.getX() + x, ey = origin.getY() + y + sp.getEyeHeight(), ez = origin.getZ() + z;
+                double dx = target.getX() + 0.5 - ex, dy = target.getY() + 0.5 - ey, dz = target.getZ() + 0.5 - ez;
+                float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+                float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+                sp.teleportTo(server.overworld(), origin.getX() + x, origin.getY() + y, origin.getZ() + z, yaw, pitch);
+            });
+        });
+        wait(40);
+    }
+
     private static void screen(java.util.function.Supplier<net.minecraft.client.gui.screens.Screen> s) {
         steps.add(() -> Minecraft.getInstance().setScreen(s.get()));
         steps.add(() -> org.lwjgl.glfw.GLFW.glfwSetCursorPos(Minecraft.getInstance().getWindow().getWindow(), 5, 5));
@@ -395,9 +425,13 @@ public final class DemoDirector {
             var server = mc.getSingleplayerServer();
             server.execute(() -> server.getPlayerList().getPlayers().get(0).setItemInHand(InteractionHand.MAIN_HAND, analyzer));
         });
-        tp(4.5, 1.0, 9.5, 180, 10);
+        tpLookAt(3.5, 1.0, 8.5, DemoBuilder.measuredGenerator);
         act(() -> mc.options.keyShift.setDown(true));
-        wait(80);
+        wait(40);
+        act(() -> aimAt(DemoBuilder.measuredGenerator));
+        wait(40);
+        act(() -> aimAt(DemoBuilder.measuredGenerator));
+        wait(10);
         shot("a4_xray_generator_hud");
         act(() -> {
             net.minecraft.core.BlockPos t = dev.gridwatch.client.XrayView.screenTarget();
@@ -408,16 +442,16 @@ public final class DemoDirector {
         act(() -> mc.setScreen(null));
         act(() -> mc.options.keyShift.setDown(false));
         act(() -> {
-            mc.options.guiScale().set(4);
+            mc.options.guiScale().set(2);
             mc.resizeDisplay();
         });
         screen(() -> new dev.gridwatch.client.BlockScreen(DemoBuilder.enteredGenerator, DemoBuilder.monitor, null));
         wait(30);
-        shot("a6_block_guiscale4");
+        shot("a6_block_guiscale2");
         screen(() -> new MonitorScreen(DemoBuilder.monitor));
         act(() -> current().selectTab(4));
         wait(50);
-        shot("a7_devices_guiscale4");
+        shot("a7_devices_guiscale2");
         steps.add(mc::stop);
     }
 

@@ -70,7 +70,7 @@ public class BlockScreen extends BaseGridScreen {
     @Override
     protected void initWidgets() {
         int x = left + 10, bottom = top + h - 24;
-        int capY = contentTop() + 92;
+        int capY = contentTop() + 110;
         valueBox = new EditBox(font, x + 84, capY, 70, 14, Component.translatable("gridwatch.block.enter"));
         valueBox.setMaxLength(16);
         valueBox.setHint(Component.translatable("gridwatch.block.hint").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
@@ -193,8 +193,8 @@ public class BlockScreen extends BaseGridScreen {
         row(c, x, ly + 20, cw, GridViews.t("gridwatch.block.manual"), i.manual() >= 0 ? Units.rate(i.manual()) : "—",
                 i.source() == GeneratorCapacity.SRC_MANUAL);
         c.text(GridViews.t("gridwatch.block.enter") + ":", x, valueBox.getY() + 3, Theme.MUTED, 0.75f);
-        if (!error.isEmpty()) c.text(error, x, valueBox.getY() + 40, Theme.OFF, 0.7f);
-        else c.text(c.fit(GridViews.t("gridwatch.block.priority_hint"), cw, 0.62f), x, valueBox.getY() + 40, Theme.MUTED, 0.62f);
+        if (!error.isEmpty()) c.text(error, x, valueBox.getY() + 41, Theme.OFF, 0.7f);
+        else c.text(c.fit(GridViews.t("gridwatch.block.priority_hint"), cw, 0.62f), x, valueBox.getY() + 41, Theme.MUTED, 0.62f);
     }
 
     private static void row(GuiCanvas c, float x, float y, float w, String label, String value, boolean active) {

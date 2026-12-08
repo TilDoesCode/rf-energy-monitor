@@ -39,7 +39,7 @@ Dazu die bisherigen Modi Übersicht, Leistungs-/Speichergraph, Subnetz-Karte, Ra
 - **Schleichen + Rechtsklick auf Monitor/Controller**: koppeln.
 - **Rechtsklick in die Luft**: gekoppeltes Menü drahtlos öffnen (auch aus anderen Dimensionen, solange der Chunk geladen ist).
 - **Schleichen + Rechtsklick auf ein Display**: Display zeigt das gekoppelte Netz.
-- **Schleichen + Rechtsklick auf einen FE-Block**: auf den aktuellen Funkkanal legen bzw. entfernen. Alle Blöcke auf einem Kanal zählen als *ein* Netz – so werden Ender-/Flux-/Wireless-Strecken (Flux Plug ↔ Point, Ender Cells, Entangloporter, IE-Drähte …) abgebildet.
+- **Schleichen + Rechtsklick auf einen FE-Block**: Block-Details mit Generator-Kapazität und Funkkanal-Knopf. Alle Blöcke auf einem Kanal zählen als *ein* Netz – so werden Ender-/Flux-/Wireless-Strecken (Flux Plug ↔ Point, Ender Cells, Entangloporter, IE-Drähte …) abgebildet.
 - **Schleichen + Rechtsklick in die Luft**: nächster Kanal (1–32).
 
 ## Übersicht: Gesamtnetz und Netz-Auswahl
@@ -52,6 +52,19 @@ Mit dem Analysator in der Hand und gedrückter **Schleichen-Taste** werden alle 
 - **Füllung = Rolle**: grün Erzeuger, rot Verbraucher, blau Speicher; Kabel nur als dünner Umriss.
 - Abgeschaltete Netze sind blass, überbrückte Partitionen rot; Sichtbares ist kräftiger als Verdecktes.
 - Im Röntgenblick zielt der Analysator auf den nächsten markierten Block in Blickrichtung – auch hinter Wänden – und zeigt dafür das normale Analysator-Fenster. Eine Legende listet die sichtbaren Netze.
+
+## Erzeugungskapazität von Generatoren
+Es gibt keinen Standard (weder FE noch die Mekanism-API), über den Generatoren ihre Nennleistung melden – FE kennt nur Speicher und Abgabegrenzen. GridWatch ermittelt die Kapazität pro Generator deshalb aus drei Quellen, in dieser Reihenfolge:
+
+1. **Eingetragen** – ein Wert, den du selbst setzt (gewinnt immer).
+2. **Laut Mod** – Nennwerte, die Mods intern kennen: Mekanism Solar/Advanced Solar (Spitzenleistung), Heat (Maximum inkl. Lava-Bonus), Bio, Wind (für die aktuelle Höhe) sowie alle Powah-Generatoren (konfigurierte Leistung je Stufe). Wird defensiv gelesen; ändert ein Mod-Update etwas, fällt es still auf „gemessen“ zurück.
+3. **Gemessen** – die höchste tatsächlich erzeugte Leistung (Abgabe + Pufferänderung, damit das schnelle Leeren eines vollen Puffers nicht als Leistung zählt). Funktioniert für jede Mod; ein Generator muss dafür einmal gelaufen sein.
+
+Eingetragene und gemessene Werte werden in der Welt gespeichert und verfallen, wenn der Block abgebaut oder ersetzt wird. Die Übersicht zeigt die **Erzeuger-Auslastung** (Erzeugung ÷ Kapazität) und wie viele Werte aus welcher Quelle stammen; die Geräteliste hat eine Spalte **Kapazität** (✎ eingetragen · ⚙ laut Mod · ~ gemessen).
+
+**Eintragen:** Analysator + **Schleichen + Rechtsklick** auf einen Generator (im Röntgenblick auch durch Wände) oder ein Klick auf den Generator in der Geräteliste öffnet die Block-Details mit Eingabefeld (`820`, `1,2k`, `5M`), *Automatisch* und *Messung zurücksetzen*. Das Funkkanal-Zuweisen ist in dieses Fenster gewandert.
+
+**Geräteliste sortieren:** Klick auf eine Spaltenüberschrift sortiert, ein zweiter Klick dreht die Richtung um. Die Sortierung wird pro Spieler gespeichert (`config/gridwatch-client.toml`) und schon auf dem Server angewandt.
 
 ## Werte pro Netz: Verbrauch, Zufluss, Abfluss, Speicher
 Jedes Netz (Hauptnetz und jedes Subnetz) zeigt **nur seine eigenen Geräte**: Erzeugung und Verbrauch der Geräte in genau diesem Abschnitt. Energie, die über Partitionen wandert, ist kein Verbrauch, sondern **Zufluss** bzw. **Abfluss** – gemessen am echten Durchfluss jeder Partition und pro Gegenstelle aufgeschlüsselt („↓ aus Hauptnetz 120 FE/t · ↑ an Werkstatt 30 FE/t“). Pendelt Energie über parallele Wege hin und her, wird pro Gegenstelle saldiert.
@@ -85,6 +98,8 @@ Ein **Subnetz** ist alles, was elektrisch zusammenhängt, wenn man die Partition
 3. **Energiefluss** – ein Mixin wrappt jede herausgegebene `IEnergyStorage` transparent. Jeder echte `receiveEnergy`/`extractEnergy`-Aufruf aller Mods wird gezählt, inklusive Zuordnung zum gerade tickenden Block.
 4. **Wireless** – automatisch, wenn sich zwei Positionen dasselbe Speicherobjekt teilen; sonst über Analysator-Funkkanäle.
 5. **Mekanism-Brücke (optional)** – Mekanism transportiert Energie zwischen eigenen Blöcken nicht über FE, sondern über seine eigene Capability `mekanism:strict_energy_handler` (`IStrictEnergyHandler`, Einheit **Joule**, `long`). Ist Mekanism installiert, wird auch dieser Handler transparent gewrappt; gezählt wird in FE mit Mekanisms zur Laufzeit gelesenem Umrechnungsfaktor (`feConversionRate`, Standard 2,5 J = 1 FE, Nachkommareste werden pro Block aufaddiert). Doppelzählung ist ausgeschlossen: Mekanisms FE-Adapter (`ForgeEnergyIntegration`) ruft den inneren Joule-Handler direkt über den Provider auf, nicht über `BlockCapability.getCapability`, und Mekanism selbst fragt an Mekanism-Blöcken zuerst die Joule-Capability ab. Ohne Mekanism wird kein Mekanism-Code geladen (`compileOnly`-API, `energy/CapabilityWrappers` als Registry).
+
+**Zählweise:** Bei Erzeugern zählt als Erzeugung nur, was mehr hinausgeht als hereinkommt (Abgabe − Aufnahme), bei Verbrauchern umgekehrt – Energie, die zwischen Kabel und Gerät hin- und herpendelt, ist kein Verbrauch und keine Erzeugung. Schiebt ein Block Energie über seine eigene Schnittstelle *und* die des Nachbarn (z. B. Cyclic), wird das nur einmal gezählt.
 
 ### Bekannte Grenzen
 - **Mekanism → Mekanism** wird seit v0.2 über die Mekanism-Brücke gezählt (getestet: Generatoren → Universalkabel → Maschinen/Energiewürfel, gezählte FE stimmen exakt mit dem Speicherzuwachs des Würfels überein). Andere Mods mit eigenem Energiesystem neben FE werden weiterhin nur über FE erfasst.
