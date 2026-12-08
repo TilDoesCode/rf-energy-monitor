@@ -24,7 +24,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 
 /** Builds a showcase base with real mod machines for screenshots (dev only, -Dgridwatch.demo=true). */
 public final class DemoBuilder {
-    public static BlockPos monitor, controller, partition, analyzerTarget, wallDisplay, feed2, coupling, bypassed, labor;
+    public static BlockPos monitor, controller, partition, analyzerTarget, wallDisplay, feed2, coupling, bypassed, labor, enteredGenerator, measuredGenerator;
     public static BlockPos emptyMonitor, bigMonitor, sizeBig, sizeRuntime, sizeTrend, sizeBalance, sizeStatus, sizeDash, sizeMap;
 
     private DemoBuilder() {
@@ -151,7 +151,14 @@ public final class DemoBuilder {
         wallDisplay = o.offset(14, 2, 7);
         bigGrid(l, o);
         sizeWall(l, o);
-        if (Boolean.getBoolean("gridwatch.demo.v05")) {
+        if (Boolean.getBoolean("gridwatch.demo.v06")) {
+            BlockPos gen = o.offset(9, -2, 0);
+            String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(l.getBlockState(gen).getBlock()).toString();
+            dev.gridwatch.energy.GeneratorCapacity.get(l.getServer()).setManual(net.minecraft.core.GlobalPos.of(l.dimension(), gen), id, 750);
+            enteredGenerator = gen;
+            measuredGenerator = o.offset(1, -2, 0);
+        }
+        if (Boolean.getBoolean("gridwatch.demo.v05") || Boolean.getBoolean("gridwatch.demo.v06")) {
             for (int x = 2; x <= 16; x++) for (int y = -1; y <= 3; y++) l.setBlock(o.offset(x, y, 4), Blocks.STONE_BRICKS.defaultBlockState(), 2);
         }
         set(l, o.offset(21, 0, 4), cable);

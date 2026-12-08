@@ -31,7 +31,20 @@ public final class DeviceNode {
         this.side = side;
     }
 
+    // generator capacity (FE/t): effective value and where it comes from
+    public float genCapacity = -1;
+    public byte capSource;
+    public float generation, peak, nominal = -1, manual = -1;
+    long prevStored = -1;
+
     void inherit(DeviceNode old) {
+        genCapacity = old.genCapacity;
+        capSource = old.capSource;
+        generation = old.generation;
+        peak = old.peak;
+        nominal = old.nominal;
+        manual = old.manual;
+        prevStored = old.prevStored;
         baseIn = old.baseIn;
         baseOut = old.baseOut;
         totalIn = old.totalIn;

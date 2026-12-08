@@ -40,7 +40,10 @@ public class GridAnalyzerItem extends Item {
         if (player == null || !player.isSecondaryUseActive()) return InteractionResult.PASS;
         Level level = ctx.getLevel();
         BlockPos pos = ctx.getClickedPos();
-        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        if (level.isClientSide()) {
+            dev.gridwatch.client.ClientHooks.analyzerSneakUse(pos);
+            return InteractionResult.SUCCESS;
+        }
         ItemStack stack = ctx.getItemInHand();
         var be = level.getBlockEntity(pos);
         GlobalPos gp = GlobalPos.of(level.dimension(), pos);
@@ -62,7 +65,11 @@ public class GridAnalyzerItem extends Item {
         }
         boolean energy = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, null) != null;
         for (Direction d : Direction.values()) energy |= level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, d) != null;
-        if (!energy) return InteractionResult.PASS;
+        return energy ? InteractionResult.CONSUME : InteractionResult.PASS;
+    }
+
+    /** Puts the block on the analyzer's wireless channel, or takes it off again. */
+    public static void toggleChannel(Level level, GlobalPos gp, ItemStack stack, Player player) {
         WirelessLinks links = WirelessLinks.get(((ServerLevel) level).getServer());
         int ch = channel(stack);
         int result = links.toggle(gp, ch);
@@ -71,7 +78,6 @@ public class GridAnalyzerItem extends Item {
         player.displayClientMessage(result == 0
                 ? Component.translatable("gridwatch.analyzer.channel_removed", ch).withStyle(ChatFormatting.YELLOW)
                 : Component.translatable("gridwatch.analyzer.channel_added", ch, links.memberCount(ch)).withStyle(ChatFormatting.GREEN), true);
-        return InteractionResult.CONSUME;
     }
 
     @Override

@@ -89,6 +89,18 @@ public final class XrayView {
         return active && target != null ? target.pos : null;
     }
 
+    /** Through-wall target that has a block screen (not one of GridWatch's own blocks). */
+    @Nullable
+    public static BlockPos screenTarget() {
+        if (!active || target == null || target.kind == XrayScanner.GRIDWATCH || target.kind == XrayScanner.PARTITION) return null;
+        return target.pos;
+    }
+
+    public static boolean isMarked(BlockPos pos) {
+        for (Item it : items) if (it.pos.equals(pos)) return it.kind != XrayScanner.GRIDWATCH && it.kind != XrayScanner.PARTITION;
+        return false;
+    }
+
     public static void clientTick() {
         Minecraft mc = Minecraft.getInstance();
         boolean want = mc.level != null && mc.player != null && mc.screen == null && AnalyzerHud.holding(mc) && mc.options.keyShift.isDown();

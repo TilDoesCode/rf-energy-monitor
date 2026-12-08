@@ -193,7 +193,10 @@ public final class GridInstance {
             s.storageStored = s.storageCapacity = s.genStored = s.genCapacity = s.cableStored = s.cableCapacity = 0;
             s.production = s.consumption = s.flowIn = s.flowOut = 0;
             s.exchange.clear();
+            s.genRate = 0;
+            java.util.Arrays.fill(s.capSources, 0);
         }
+        dev.gridwatch.energy.GeneratorCapacity caps = dev.gridwatch.energy.GeneratorCapacity.get(server);
         java.util.Set<Integer> countedGroups = new java.util.HashSet<>();
         for (DeviceNode node : topo.nodes.values()) {
             if (node.role == Role.GRIDWATCH) continue;
@@ -222,6 +225,9 @@ public final class GridInstance {
                 case PRODUCER -> {
                     seg.producers++;
                     seg.production += node.rateOut;
+                    updateCapacity(node, level, caps);
+                    seg.capSources[node.capSource]++;
+                    if (node.genCapacity > 0) seg.genRate += node.genCapacity;
                     seg.genStored += Math.max(0, node.stored);
                     seg.genCapacity += Math.max(0, node.capacity);
                 }
@@ -299,6 +305,41 @@ public final class GridInstance {
             e[1] = Math.max(0, -net);
             s.flowIn += e[0];
             s.flowOut += e[1];
+        }
+    }
+
+    /**
+     * Generation in the last second is what left the generator plus what it added to its own buffer (minus what it received), so a
+     * generator emptying a full buffer faster than it generates does not inflate the measured peak.
+     */
+    private static void updateCapacity(DeviceNode node, ServerLevel level, dev.gridwatch.energy.GeneratorCapacity caps) {
+        String block = BuiltInRegistries.BLOCK.getKey(node.block).toString();
+        long stored = Math.max(0, node.stored);
+        if (node.prevStored >= 0) {
+            node.generation = Math.max(0, node.rateOut - node.rateIn + (stored - node.prevStored) / (float) SAMPLE_TICKS);
+            caps.notePeak(node.pos, block, node.generation);
+        }
+        node.prevStored = stored;
+        resolveCapacity(node, level, caps, block);
+    }
+
+    /** Picks the effective capacity: entered value, else the mod's nominal value, else the measured peak. */
+    public static void resolveCapacity(DeviceNode node, ServerLevel level, dev.gridwatch.energy.GeneratorCapacity caps, String block) {
+        node.peak = caps.peak(node.pos, block);
+        node.manual = caps.manual(node.pos, block);
+        node.nominal = (float) dev.gridwatch.compat.ModCapacity.nominal(level.getBlockEntity(node.pos.pos()));
+        if (node.manual >= 0) {
+            node.genCapacity = node.manual;
+            node.capSource = dev.gridwatch.energy.GeneratorCapacity.SRC_MANUAL;
+        } else if (node.nominal >= 0) {
+            node.genCapacity = node.nominal;
+            node.capSource = dev.gridwatch.energy.GeneratorCapacity.SRC_MOD;
+        } else if (node.peak > 0.05f) {
+            node.genCapacity = node.peak;
+            node.capSource = dev.gridwatch.energy.GeneratorCapacity.SRC_MEASURED;
+        } else {
+            node.genCapacity = -1;
+            node.capSource = dev.gridwatch.energy.GeneratorCapacity.SRC_UNKNOWN;
         }
     }
 
@@ -507,6 +548,26 @@ public final class GridInstance {
     }
 
     public GridSnapshot snapshot(long focusId, int rangeId, boolean withDevices) {
+        return snapshot(focusId, rangeId, withDevices, 0);
+    }
+
+    static Comparator<DeviceNode> deviceOrder(int sort) {
+        dev.gridwatch.data.DeviceSort key = dev.gridwatch.data.DeviceSort.byId(sort & 0x7F);
+        boolean desc = (sort & 0x80) != 0;
+        Comparator<DeviceNode> c = switch (key) {
+            case NAME -> Comparator.comparing((DeviceNode n) -> BuiltInRegistries.BLOCK.getKey(n.block).getPath());
+            case ROLE -> Comparator.comparingInt((DeviceNode n) -> n.role.ordinal());
+            case IN -> Comparator.comparingDouble((DeviceNode n) -> n.rateIn);
+            case OUT -> Comparator.comparingDouble((DeviceNode n) -> n.rateOut);
+            case STORED -> Comparator.comparingLong((DeviceNode n) -> n.stored);
+            case CAPACITY -> Comparator.comparingDouble((DeviceNode n) -> n.genCapacity);
+            case ACTIVITY -> Comparator.comparingDouble((DeviceNode n) -> n.rateIn + n.rateOut);
+        };
+        if (desc) c = c.reversed();
+        return c.thenComparingDouble((DeviceNode n) -> -(n.rateIn + n.rateOut)).thenComparingLong(n -> n.pos.pos().asLong());
+    }
+
+    public GridSnapshot snapshot(long focusId, int rangeId, boolean withDevices, int sort) {
         GridSnapshot snap = new GridSnapshot();
         snap.gameTime = GridManager.now();
         snap.hasController = !topo.controllers.isEmpty();
@@ -543,11 +604,11 @@ public final class GridInstance {
             if (withDevices) {
                 List<DeviceNode> list = new ArrayList<>();
                 for (DeviceNode n : all ? topo.nodes.values() : focus.devices) if (n.role != Role.CABLE && n.role != Role.GRIDWATCH) list.add(n);
-                list.sort(Comparator.comparingDouble((DeviceNode n) -> -(n.rateIn + n.rateOut)).thenComparingInt(n -> -n.capacity));
+                list.sort(deviceOrder(sort));
                 for (int i = 0; i < Math.min(256, list.size()); i++) {
                     DeviceNode n = list.get(i);
                     snap.devices.add(new DeviceStat(BuiltInRegistries.BLOCK.getKey(n.block).toString(), n.pos.pos(),
-                            (byte) n.role.ordinal(), n.rateIn, n.rateOut, n.stored, n.capacity));
+                            (byte) n.role.ordinal(), n.rateIn, n.rateOut, n.stored, n.capacity, n.role == Role.PRODUCER ? n.genCapacity : -1, n.capSource));
                 }
             }
         }
@@ -597,6 +658,8 @@ public final class GridInstance {
         st.subProduction = (float) s.subProduction;
         st.subConsumption = (float) s.subConsumption;
         st.storageStored = s.storageStored;
+        st.genRate = (float) s.genRate;
+        System.arraycopy(s.capSources, 0, st.capSources, 0, 4);
         st.storageCapacity = s.storageCapacity;
         st.genStored = s.genStored;
         st.genCapacity = s.genCapacity;

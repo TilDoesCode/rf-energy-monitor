@@ -88,6 +88,8 @@ public final class AnalyzerHud {
     }
 
     private static int noteColor(String key) {
+        if (key.startsWith("gridwatch.analyzer.capacity.")) return Theme.PRODUCTION;
+        if (key.equals("gridwatch.analyzer.capacity_hint")) return Theme.MUTED;
         if (key.endsWith("bypassed") || key.endsWith("on_bypass")) return Theme.OFF;
         if (key.endsWith("cross") || key.endsWith("unfed")) return Theme.WARN;
         if (key.endsWith("feed_group")) return Theme.ACCENT;

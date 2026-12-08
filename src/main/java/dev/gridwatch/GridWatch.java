@@ -36,6 +36,7 @@ public class GridWatch {
 
     public GridWatch(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) container.registerConfig(ModConfig.Type.CLIENT, dev.gridwatch.client.ClientConfig.SPEC);
         ModRegistry.register(modBus);
         if (Boolean.getBoolean("gridwatch.demo") && net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) dev.gridwatch.test.DemoDirector.init();
         if (ModList.get().isLoaded("mekanism")) initMekanism();
@@ -62,6 +63,7 @@ public class GridWatch {
             invalidateAround(e.getLevel(), e.getPos());
             if (e.getLevel() instanceof Level l && !l.isClientSide() && l.getServer() != null) {
                 WirelessLinks.get(l.getServer()).remove(GlobalPos.of(l.dimension(), e.getPos()));
+                dev.gridwatch.energy.GeneratorCapacity.get(l.getServer()).remove(GlobalPos.of(l.dimension(), e.getPos()));
             }
         });
     }

@@ -43,6 +43,9 @@ public final class Segment {
     // buffer breakdown of stored/capacity: storage blocks, generator buffers, cable buffers
     public long storageStored, storageCapacity, genStored, genCapacity, cableStored, cableCapacity;
     public long subStorageStored, subStorageCapacity;
+    /** Summed generator capacity (FE/t) and how many producers got it from which source: unknown, measured, mod, manual. */
+    public double genRate;
+    public final int[] capSources = new int[4];
     /** Measured transfers with other segments: counterpart index -> {into this segment, out of it} in FE/t. */
     public final java.util.Map<Integer, double[]> exchange = new java.util.HashMap<>();
 
@@ -72,6 +75,8 @@ public final class Segment {
         cableStored = o.cableStored;
         cableCapacity = o.cableCapacity;
         subStorageStored = o.subStorageStored;
+        genRate = o.genRate;
+        System.arraycopy(o.capSources, 0, capSources, 0, 4);
         subStorageCapacity = o.subStorageCapacity;
     }
 

@@ -40,6 +40,18 @@ public final class SegmentStat {
     public boolean fed = true;
     /** Buffer breakdown of stored/capacity. */
     public long storageStored, storageCapacity, genStored, genCapacity, cableStored, cableCapacity;
+    /** Generation capacity of the own producers (FE/t) and producer counts per source: unknown, measured, mod, manual. */
+    public float genRate;
+    public final int[] capSources = new int[4];
+
+    public int capKnown() {
+        return capSources[1] + capSources[2] + capSources[3];
+    }
+
+    /** Share of the known generation capacity in use (0-100), NaN without any known capacity. */
+    public float utilisation() {
+        return genRate <= 0 ? Float.NaN : Math.min(999, production * 100f / genRate);
+    }
     /** Measured transfers with another segment (FE/t into this one, out of it). */
     public record Exchange(long other, float in, float out) {
     }
@@ -112,6 +124,8 @@ public final class SegmentStat {
         buf.writeVarLong(genCapacity);
         buf.writeVarLong(cableStored);
         buf.writeVarLong(cableCapacity);
+        buf.writeFloat(genRate);
+        for (int c : capSources) buf.writeVarInt(c);
         buf.writeVarInt(exchanges.size());
         for (Exchange e : exchanges) {
             buf.writeLong(e.other());
@@ -170,6 +184,8 @@ public final class SegmentStat {
         s.genCapacity = buf.readVarLong();
         s.cableStored = buf.readVarLong();
         s.cableCapacity = buf.readVarLong();
+        s.genRate = buf.readFloat();
+        for (int i = 0; i < 4; i++) s.capSources[i] = buf.readVarInt();
         int ex = Math.min(buf.readVarInt(), 256);
         for (int i = 0; i < ex; i++) s.exchanges.add(new Exchange(buf.readLong(), buf.readFloat(), buf.readFloat()));
         s.feeders = buf.readVarInt();

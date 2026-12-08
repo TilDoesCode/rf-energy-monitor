@@ -63,7 +63,11 @@ public abstract class BaseGridScreen extends Screen {
     }
 
     protected void subscribe() {
-        PacketDistributor.sendToServer(new Payloads.Subscribe(pos, focus, range, wantsDevices()));
+        PacketDistributor.sendToServer(new Payloads.Subscribe(pos, focus, range, wantsDevices(), deviceSortCode()));
+    }
+
+    protected int deviceSortCode() {
+        return 0;
     }
 
     @Override

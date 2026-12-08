@@ -36,6 +36,21 @@ public final class ClientHooks {
         ClientData.put(p.pos(), p.snapshot());
     }
 
+    public static void onBlockInfo(Payloads.BlockInfo p) {
+        ClientData.putBlockInfo(p);
+    }
+
+    /** Sneak + use with the analyzer on a block: opens the block screen for FE blocks (GridWatch blocks keep their pairing behaviour). */
+    public static void analyzerSneakUse(BlockPos pos) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.screen != null) return;
+        var be = mc.level.getBlockEntity(pos);
+        if (be instanceof dev.gridwatch.block.entity.MonitorBlockEntity || be instanceof dev.gridwatch.block.entity.ControllerBlockEntity
+                || be instanceof dev.gridwatch.block.entity.DisplayBlockEntity || be instanceof dev.gridwatch.block.entity.PartitionBlockEntity) return;
+        boolean known = XrayView.isMarked(pos) || ClientData.analyzer != null && ClientData.analyzer.pos().equals(pos) && ClientData.analyzer.energy();
+        if (known) mc.setScreen(new BlockScreen(pos, null, null));
+    }
+
     public static void onXray(Payloads.XrayResult p) {
         XrayView.onResult(p);
     }

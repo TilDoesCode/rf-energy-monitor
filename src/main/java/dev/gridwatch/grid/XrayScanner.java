@@ -136,7 +136,7 @@ public final class XrayScanner {
     }
 
     /** Role of an FE block that is not part of any monitored grid, or null when it carries no energy. */
-    private static Role unmanagedRole(ServerLevel level, BlockPos pos, BlockState state, BlockEntity be) {
+    public static Role unmanagedRole(ServerLevel level, BlockPos pos, BlockState state, BlockEntity be) {
         String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
         IEnergyStorage cap = null;
         for (Direction d : new Direction[]{null, Direction.UP, Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST}) {

@@ -44,6 +44,7 @@ neoForge {
             gameDirectory = project.file('runs/demo')
             systemProperty 'gridwatch.testblocks', 'true'
             systemProperty 'gridwatch.demo', 'true'
+            systemProperty 'gridwatch.demo.v06', (project.findProperty('v06') ?: 'false').toString()
             systemProperty 'gridwatch.demo.v05', (project.findProperty('v05') ?: 'false').toString()
             systemProperty 'gridwatch.demo.v04', (project.findProperty('v04') ?: 'false').toString()
             systemProperty 'gridwatch.demo.multiroute', (project.findProperty('multiroute') ?: 'false').toString()

@@ -19,7 +19,7 @@ public final class Payloads {
         return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(GridWatch.MODID, name));
     }
 
-    public record Subscribe(BlockPos pos, long focus, int range, boolean devices) implements CustomPacketPayload {
+    public record Subscribe(BlockPos pos, long focus, int range, boolean devices, int sort) implements CustomPacketPayload {
         public static final Type<Subscribe> TYPE = typeOf("subscribe");
         public static final StreamCodec<FriendlyByteBuf, Subscribe> CODEC = StreamCodec.of(
                 (b, p) -> {
@@ -27,8 +27,9 @@ public final class Payloads {
                     b.writeLong(p.focus);
                     b.writeByte(p.range);
                     b.writeBoolean(p.devices);
+                    b.writeByte(p.sort);
                 },
-                b -> new Subscribe(b.readBlockPos(), b.readLong(), b.readByte(), b.readBoolean()));
+                b -> new Subscribe(b.readBlockPos(), b.readLong(), b.readByte(), b.readBoolean(), b.readUnsignedByte()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -254,6 +255,71 @@ public final class Payloads {
             }
             return new XrayResult(c, r, nets, entries);
         });
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Details of one FE block for the analyzer's block screen; {@code via} is the monitor/controller whose screen opened it, or null. */
+    public record BlockQuery(BlockPos pos, @org.jetbrains.annotations.Nullable BlockPos via) implements CustomPacketPayload {
+        public static final Type<BlockQuery> TYPE = typeOf("block_query");
+        public static final StreamCodec<FriendlyByteBuf, BlockQuery> CODEC = StreamCodec.of((b, p) -> {
+            b.writeBlockPos(p.pos);
+            b.writeBoolean(p.via != null);
+            if (p.via != null) b.writeBlockPos(p.via);
+        }, b -> new BlockQuery(b.readBlockPos(), b.readBoolean() ? b.readBlockPos() : null));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record BlockInfo(BlockPos pos, boolean energy, String blockId, int role, float in, float out, int stored, int capacity,
+                            String segment, int color, int channel, float generation, float peak, float nominal, float manual,
+                            float effective, int source) implements CustomPacketPayload {
+        public static final Type<BlockInfo> TYPE = typeOf("block_info");
+        public static final StreamCodec<FriendlyByteBuf, BlockInfo> CODEC = StreamCodec.of((b, p) -> {
+            b.writeBlockPos(p.pos);
+            b.writeBoolean(p.energy);
+            b.writeUtf(p.blockId, 128);
+            b.writeByte(p.role);
+            b.writeFloat(p.in);
+            b.writeFloat(p.out);
+            b.writeVarInt(Math.max(0, p.stored));
+            b.writeVarInt(Math.max(0, p.capacity));
+            b.writeUtf(p.segment, 64);
+            b.writeInt(p.color);
+            b.writeVarInt(p.channel);
+            b.writeFloat(p.generation);
+            b.writeFloat(p.peak);
+            b.writeFloat(p.nominal);
+            b.writeFloat(p.manual);
+            b.writeFloat(p.effective);
+            b.writeByte(p.source);
+        }, b -> new BlockInfo(b.readBlockPos(), b.readBoolean(), b.readUtf(128), b.readByte(), b.readFloat(), b.readFloat(), b.readVarInt(),
+                b.readVarInt(), b.readUtf(64), b.readInt(), b.readVarInt(), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(),
+                b.readFloat(), b.readByte()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** action: 0 = set manual value, 1 = clear manual value, 2 = reset measured peak, 3 = toggle wireless channel of the held analyzer. */
+    public record BlockAction(BlockPos pos, @org.jetbrains.annotations.Nullable BlockPos via, int action, float value) implements CustomPacketPayload {
+        public static final int SET = 0, CLEAR = 1, RESET_PEAK = 2, TOGGLE_CHANNEL = 3;
+        public static final Type<BlockAction> TYPE = typeOf("block_action");
+        public static final StreamCodec<FriendlyByteBuf, BlockAction> CODEC = StreamCodec.of((b, p) -> {
+            b.writeBlockPos(p.pos);
+            b.writeBoolean(p.via != null);
+            if (p.via != null) b.writeBlockPos(p.via);
+            b.writeByte(p.action);
+            b.writeFloat(p.value);
+        }, b -> new BlockAction(b.readBlockPos(), b.readBoolean() ? b.readBlockPos() : null, b.readByte(), b.readFloat()));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

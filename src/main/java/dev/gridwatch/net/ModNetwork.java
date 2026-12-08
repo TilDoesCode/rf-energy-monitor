@@ -44,6 +44,9 @@ public final class ModNetwork {
         r.playToServer(Payloads.ControllerConfig.TYPE, Payloads.ControllerConfig.CODEC, ModNetwork::onControllerConfig);
         r.playToServer(Payloads.DisplayConfig.TYPE, Payloads.DisplayConfig.CODEC, ModNetwork::onDisplayConfig);
         r.playToServer(Payloads.AnalyzerQuery.TYPE, Payloads.AnalyzerQuery.CODEC, ModNetwork::onAnalyzerQuery);
+        r.playToServer(Payloads.BlockQuery.TYPE, Payloads.BlockQuery.CODEC, (p, ctx) -> onBlockQuery(p.pos(), p.via(), ctx));
+        r.playToServer(Payloads.BlockAction.TYPE, Payloads.BlockAction.CODEC, ModNetwork::onBlockAction);
+        r.playToClient(Payloads.BlockInfo.TYPE, Payloads.BlockInfo.CODEC, (p, ctx) -> ClientHooks.onBlockInfo(p));
         r.playToClient(Payloads.Snapshot.TYPE, Payloads.Snapshot.CODEC, (p, ctx) -> ClientHooks.onSnapshot(p));
         r.playToClient(Payloads.AnalyzerInfo.TYPE, Payloads.AnalyzerInfo.CODEC, (p, ctx) -> ClientHooks.onAnalyzerInfo(p));
     }
@@ -109,7 +112,7 @@ public final class ModNetwork {
     private static void onSubscribe(Payloads.Subscribe p, IPayloadContext ctx) {
         ServerLevel level = nearOrLinked(ctx, p.pos());
         GridInstance grid = level == null ? null : resolveGrid(level, p.pos());
-        GridSnapshot snap = grid == null ? new GridSnapshot() : grid.snapshot(p.focus(), p.range(), p.devices());
+        GridSnapshot snap = grid == null ? new GridSnapshot() : grid.snapshot(p.focus(), p.range(), p.devices(), p.sort());
         if (level == null) snap.warnings.add("gridwatch.warning.not_loaded");
         ctx.reply(new Payloads.Snapshot(p.pos(), snap));
     }
@@ -244,10 +247,86 @@ public final class ModNetwork {
             }
         }
         if (seg != null && grid.isManaged() && seg.on && !seg.fed) notes.add("gridwatch.analyzer.unfed");
+        if (node != null && node.role == Role.PRODUCER) {
+            String src = dev.gridwatch.energy.GeneratorCapacity.source(node.capSource);
+            notes.add("gridwatch.analyzer.capacity." + src + (node.genCapacity > 0 ? "|" + dev.gridwatch.logic.Units.rate(node.genCapacity) : ""));
+            notes.add("gridwatch.analyzer.capacity_hint");
+        }
         int channel = WirelessLinks.get(level.getServer()).channelOf(gp);
         int stored = cap != null ? cap.getEnergyStored() : 0, capacity = cap != null ? cap.getMaxEnergyStored() : 0;
         if (partition) capacity = 0;
         ctx.reply(new Payloads.AnalyzerInfo(pos, true, id, role, stored, capacity, in, out, seg != null, root, segName, color,
                 priority, state, channel, grid.topology().nodes.size(), grid.topology().segments.size(), notes, path));
+    }
+
+    /** Near the block, or the block belongs to the grid of a monitor/controller the player may use (also remotely). */
+    @Nullable
+    private static ServerLevel blockAccess(IPayloadContext ctx, BlockPos pos, @Nullable BlockPos via) {
+        ServerLevel level = near(ctx, pos);
+        if (level != null || via == null) return level;
+        ServerLevel vl = nearOrLinked(ctx, via);
+        if (vl == null || !vl.isLoaded(pos)) return null;
+        GridInstance g = GridManager.find(GlobalPos.of(vl.dimension(), via));
+        return g != null && g.contains(GlobalPos.of(vl.dimension(), pos)) ? vl : null;
+    }
+
+    private static void onBlockQuery(BlockPos pos, @Nullable BlockPos via, IPayloadContext ctx) {
+        ServerLevel level = blockAccess(ctx, pos, via);
+        if (level != null) ctx.reply(blockInfo(level, pos));
+    }
+
+    public static Payloads.BlockInfo blockInfo(ServerLevel level, BlockPos pos) {
+        GlobalPos gp = GlobalPos.of(level.dimension(), pos);
+        var state = level.getBlockState(pos);
+        String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        IEnergyStorage cap = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, null);
+        for (var d : net.minecraft.core.Direction.values()) if (cap == null) cap = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, d);
+        GridInstance grid = GridManager.find(gp);
+        DeviceNode node = grid == null ? null : grid.topology().nodes.get(gp);
+        Role role = node != null ? node.role : dev.gridwatch.grid.XrayScanner.unmanagedRole(level, pos, state, level.getBlockEntity(pos));
+        boolean energy = cap != null || role != null;
+        if (role == null) role = Role.UNKNOWN;
+        if (node == null) {
+            node = new DeviceNode(gp, state.getBlock(), null);
+            node.role = role;
+        }
+        if (role == Role.PRODUCER) GridInstance.resolveCapacity(node, level, dev.gridwatch.energy.GeneratorCapacity.get(level.getServer()), id);
+        String segment = "";
+        int color = 0xFFB0B8C4;
+        Segment seg = grid == null ? null : grid.topology().segmentOf(gp);
+        if (seg != null) {
+            segment = grid.segmentName(seg);
+            color = seg.isRoot() ? 0xFFE8892B : grid.segmentColor(seg);
+        }
+        return new Payloads.BlockInfo(pos, energy, id, role.ordinal(), node.rateIn, node.rateOut, cap == null ? 0 : cap.getEnergyStored(),
+                cap == null ? 0 : cap.getMaxEnergyStored(), segment, color, WirelessLinks.get(level.getServer()).channelOf(gp),
+                node.generation, node.peak, node.nominal, node.manual, node.genCapacity, node.capSource);
+    }
+
+    private static void onBlockAction(Payloads.BlockAction p, IPayloadContext ctx) {
+        ServerLevel level = blockAccess(ctx, p.pos(), p.via());
+        if (level == null || !(ctx.player() instanceof ServerPlayer sp)) return;
+        GlobalPos gp = GlobalPos.of(level.dimension(), p.pos());
+        String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(p.pos()).getBlock()).toString();
+        var caps = dev.gridwatch.energy.GeneratorCapacity.get(level.getServer());
+        switch (p.action()) {
+            case Payloads.BlockAction.SET -> {
+                if (Float.isFinite(p.value()) && p.value() >= 0 && p.value() < 1e12f) caps.setManual(gp, id, p.value());
+            }
+            case Payloads.BlockAction.CLEAR -> caps.setManual(gp, id, -1);
+            case Payloads.BlockAction.RESET_PEAK -> caps.resetPeak(gp, id);
+            case Payloads.BlockAction.TOGGLE_CHANNEL -> {
+                var stack = sp.getMainHandItem().getItem() instanceof dev.gridwatch.item.GridAnalyzerItem ? sp.getMainHandItem() : sp.getOffhandItem();
+                if (!(stack.getItem() instanceof dev.gridwatch.item.GridAnalyzerItem) || near(ctx, p.pos()) == null) return;
+                dev.gridwatch.item.GridAnalyzerItem.toggleChannel(level, gp, stack, sp);
+            }
+            default -> {
+                return;
+            }
+        }
+        GridInstance grid = GridManager.find(gp);
+        DeviceNode node = grid == null ? null : grid.topology().nodes.get(gp);
+        if (node != null && node.role == Role.PRODUCER) GridInstance.resolveCapacity(node, level, caps, id);
+        ctx.reply(blockInfo(level, p.pos()));
     }
 }

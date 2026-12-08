@@ -74,6 +74,8 @@ public final class GridSnapshot {
             w.genCapacity += s.genCapacity;
             w.cableStored += s.cableStored;
             w.cableCapacity += s.cableCapacity;
+            w.genRate += s.genRate;
+            for (int i = 0; i < 4; i++) w.capSources[i] += s.capSources[i];
         }
         w.flowOut = w.flowIn;
         w.subProducers = w.producers;

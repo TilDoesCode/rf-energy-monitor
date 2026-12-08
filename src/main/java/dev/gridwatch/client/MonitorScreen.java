@@ -1,6 +1,7 @@
 package dev.gridwatch.client;
 
 import dev.gridwatch.client.view.MapPanel;
+import dev.gridwatch.data.DeviceSort;
 import dev.gridwatch.data.DeviceStat;
 import dev.gridwatch.data.GridSnapshot;
 import dev.gridwatch.data.SegmentStat;
@@ -12,6 +13,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+
+import java.util.ArrayList;
+import java.util.List;
 
 
 public class MonitorScreen extends BaseGridScreen {
@@ -192,38 +196,98 @@ public class MonitorScreen extends BaseGridScreen {
         }
     }
 
+    private static final DeviceSort[] COLUMNS = {DeviceSort.NAME, DeviceSort.ROLE, DeviceSort.IN, DeviceSort.OUT, DeviceSort.STORED, DeviceSort.CAPACITY};
+    private static final String[] HEADS = {"gridwatch.devices.name", "gridwatch.devices.role", "gridwatch.devices.in", "gridwatch.devices.out",
+            "gridwatch.devices.stored", "gridwatch.devices.capacity"};
+    private float[] headerHits;
+    private float devicesTop, devicesRowH = 11;
+    private List<DeviceStat> shownDevices = List.of();
+
+    @Override
+    protected int deviceSortCode() {
+        return DeviceSort.encode(ClientConfig.deviceSort(), ClientConfig.deviceSortDesc());
+    }
+
+    /** Device list in the persisted order; names are re-sorted by their translated text. */
+    private List<DeviceStat> sortedDevices(GridSnapshot snap) {
+        List<DeviceStat> list = new ArrayList<>(snap.devices);
+        DeviceSort sort = ClientConfig.deviceSort();
+        boolean desc = ClientConfig.deviceSortDesc();
+        java.util.Comparator<DeviceStat> cmp = switch (sort) {
+            case NAME -> java.util.Comparator.comparing((DeviceStat d) -> blockName(d.blockId()).toLowerCase(java.util.Locale.ROOT));
+            case ROLE -> java.util.Comparator.comparingInt(DeviceStat::role);
+            case IN -> java.util.Comparator.comparingDouble(DeviceStat::in);
+            case OUT -> java.util.Comparator.comparingDouble(DeviceStat::out);
+            case STORED -> java.util.Comparator.comparingInt(DeviceStat::stored);
+            case CAPACITY -> java.util.Comparator.comparingDouble(DeviceStat::genCapacity);
+            case ACTIVITY -> java.util.Comparator.comparingDouble((DeviceStat d) -> d.in() + d.out());
+        };
+        if (desc) cmp = cmp.reversed();
+        list.sort(cmp.thenComparingDouble(d -> -(d.in() + d.out())));
+        return list;
+    }
+
     private void devices(GuiCanvas c, GridSnapshot snap, SegmentStat seg, float x, float y, float cw, float ch, int mx, int my) {
         GridViews.subnetHeader(c, seg, x, y, cw, 0.85f, headerReserve(seg));
         headerExtras(c, seg, x + cw, y, mx, my);
         float ly = y + 22;
         c.rect(x, ly, x + cw, y + ch, Theme.PANEL, Canvas.L_PANEL);
-        float[] colX = {x + 4, x + cw * 0.44f, x + cw * 0.58f, x + cw * 0.72f, x + cw * 0.86f};
-        String[] heads = {"gridwatch.devices.name", "gridwatch.devices.role", "gridwatch.devices.in", "gridwatch.devices.out", "gridwatch.devices.stored"};
-        for (int i = 0; i < heads.length; i++) c.text(GridViews.t(heads[i]), colX[i], ly + 3, Theme.MUTED, 0.75f);
-        float rowH = 11;
-        int rows = (int) ((y + ch - ly - 14) / rowH);
-        scroll = Math.max(0, Math.min(scroll, Math.max(0, snap.devices.size() - rows)));
+        float[] colX = {x + 4, x + cw * 0.38f, x + cw * 0.51f, x + cw * 0.62f, x + cw * 0.73f, x + cw * 0.87f};
+        DeviceSort sort = ClientConfig.deviceSort();
+        boolean desc = ClientConfig.deviceSortDesc();
+        headerHits = new float[COLUMNS.length * 2];
+        for (int i = 0; i < HEADS.length; i++) {
+            float end = i + 1 < colX.length ? colX[i + 1] - 2 : x + cw - 2;
+            headerHits[i * 2] = colX[i] - 2;
+            headerHits[i * 2 + 1] = end;
+            boolean hover = mx >= colX[i] - 2 && mx < end && my >= ly && my < ly + 12;
+            boolean active = COLUMNS[i] == sort;
+            if (hover) c.rect(colX[i] - 2, ly + 1, end, ly + 12, Theme.alpha(Theme.TEXT, 0x18), Canvas.L_FILL);
+            String label = GridViews.t(HEADS[i]);
+            float lw = Math.min(c.textWidth(label, 0.75f), end - colX[i] - 8);
+            c.text(c.fit(label, end - colX[i] - 8, 0.75f), colX[i], ly + 3, active ? Theme.TEXT : hover ? Theme.ACCENT : Theme.MUTED, 0.75f);
+            if (active) c.text(desc ? "▼" : "▲", colX[i] + lw + 1.5f, ly + 3, Theme.ACCENT, 0.6f);
+        }
+        devicesTop = ly + 14;
+        int rows = (int) ((y + ch - ly - 14) / devicesRowH);
+        List<DeviceStat> list = sortedDevices(snap);
+        scroll = Math.max(0, Math.min(scroll, Math.max(0, list.size() - rows)));
+        shownDevices = list.subList(scroll, Math.min(list.size(), scroll + rows));
         DeviceStat hovered = null;
-        for (int i = 0; i < rows && i + scroll < snap.devices.size(); i++) {
-            DeviceStat d = snap.devices.get(i + scroll);
-            float ry = ly + 14 + i * rowH;
-            if (mx >= x && mx < x + cw && my >= ry - 1 && my < ry + rowH - 1) {
-                c.rect(x + 1, ry - 1, x + cw - 1, ry + rowH - 1, Theme.PANEL_HI, Canvas.L_FILL);
+        for (int i = 0; i < shownDevices.size(); i++) {
+            DeviceStat d = shownDevices.get(i);
+            float ry = devicesTop + i * devicesRowH;
+            Role role = Role.byId(d.role());
+            boolean gen = role == Role.PRODUCER;
+            if (mx >= x && mx < x + cw && my >= ry - 1 && my < ry + devicesRowH - 1) {
+                c.rect(x + 1, ry - 1, x + cw - 1, ry + devicesRowH - 1, Theme.PANEL_HI, Canvas.L_FILL);
                 hovered = d;
             }
-            Role role = Role.byId(d.role());
             c.text(c.fit(blockName(d.blockId()), colX[1] - colX[0] - 4, 0.8f), colX[0], ry, Theme.TEXT, 0.8f);
-            c.text(GridViews.t("gridwatch.role." + role.key()), colX[1], ry, roleColor(role), 0.8f);
+            c.text(c.fit(GridViews.t("gridwatch.role." + role.key()), colX[2] - colX[1] - 3, 0.8f), colX[1], ry, roleColor(role), 0.8f);
             c.text(Units.compact(d.in()), colX[2], ry, d.in() > 0 ? Theme.CONSUMPTION : Theme.MUTED, 0.8f);
             c.text(Units.compact(d.out()), colX[3], ry, d.out() > 0 ? Theme.PRODUCTION : Theme.MUTED, 0.8f);
-            c.text(d.capacity() > 0 ? Units.compact(d.stored()) + "/" + Units.compact(d.capacity()) : "—", colX[4], ry, Theme.STORAGE, 0.8f);
+            c.text(c.fit(d.capacity() > 0 ? Units.compact(d.stored()) + "/" + Units.compact(d.capacity()) : "—", colX[5] - colX[4] - 3, 0.8f),
+                    colX[4], ry, Theme.STORAGE, 0.8f);
+            if (gen) {
+                String v = d.genCapacity() > 0 ? Units.compact(d.genCapacity()) : "—";
+                c.text(v, colX[5], ry, d.genCapacity() > 0 ? Theme.TEXT : Theme.MUTED, 0.8f);
+                c.text(CapacityViews.sourceMark(d.capSource()), colX[5] + c.textWidth(v, 0.8f) + 3, ry, CapacityViews.sourceColor(d.capSource()), 0.75f);
+            }
         }
         if (snap.devices.isEmpty()) c.textCentered(GridViews.t("gridwatch.devices.none"), x + cw / 2, ly + 40, Theme.MUTED, 0.9f);
         if (hovered != null) {
             final DeviceStat hd = hovered;
-            pendingTooltip = new String[]{blockName(hd.blockId()), hd.blockId(), hd.pos().toShortString()};
+            List<String> tip = new ArrayList<>(List.of(blockName(hd.blockId()), hd.blockId(), hd.pos().toShortString()));
+            if (Role.byId(hd.role()) == Role.PRODUCER) {
+                tip.add(GridViews.t("gridwatch.devices.capacity") + ": " + (hd.genCapacity() > 0 ? Units.rate(hd.genCapacity()) : "—") + " ("
+                        + GridViews.t("gridwatch.cap.source." + dev.gridwatch.energy.GeneratorCapacity.source(hd.capSource())) + ")");
+                tip.add(GridViews.t("gridwatch.devices.click_edit"));
+            }
+            pendingTooltip = tip.toArray(String[]::new);
         } else pendingTooltip = null;
     }
+
 
     private String[] pendingTooltip;
 
@@ -269,6 +333,23 @@ public class MonitorScreen extends BaseGridScreen {
         GridSnapshot snap = snapshot();
         if (snap == null) return false;
         if (tab == MAP && map.mouseClicked(mx, my, button)) return true;
+        if (tab == DEVICES && headerHits != null && my >= devicesTop - 14 && my < devicesTop - 2) {
+            for (int i = 0; i < COLUMNS.length; i++) {
+                if (mx < headerHits[i * 2] || mx >= headerHits[i * 2 + 1]) continue;
+                DeviceSort cur = ClientConfig.deviceSort();
+                boolean desc = COLUMNS[i] == cur ? !ClientConfig.deviceSortDesc() : COLUMNS[i].defaultDescending();
+                ClientConfig.setDeviceSort(COLUMNS[i], desc);
+                subscribe();
+                return true;
+            }
+        }
+        if (tab == DEVICES && my >= devicesTop - 1 && mx >= left + 8 && mx < left + w - 8) {
+            int i = (int) ((my - devicesTop + 1) / devicesRowH);
+            if (i >= 0 && i < shownDevices.size() && Role.byId(shownDevices.get(i).role()) == Role.PRODUCER) {
+                if (minecraft != null) minecraft.setScreen(new BlockScreen(shownDevices.get(i).pos(), pos, this));
+                return true;
+            }
+        }
         if (tab == SUBNETS && mx < left + 8 + (w - 16) * 0.52f && my > contentTop()) {
             SegmentStat s = GridViews.rankingAt(snap, contentTop(), (float) my, 1f, rankByProduction);
             if (s != null) {

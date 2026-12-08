@@ -134,4 +134,19 @@ class LogicTest {
         assertEquals("25.0M", Units.compact(25_000_000));
         assertEquals("12.5", Units.compact(12.5));
     }
+
+    @Test
+    void unitsParseUserInput() {
+        assertEquals(820, Units.parse("820"), 1e-9);
+        assertEquals(1200, Units.parse("1.2k"), 1e-9);
+        assertEquals(1200, Units.parse("1,2 k"), 1e-9);
+        assertEquals(5_000_000, Units.parse("5M"), 1e-9);
+        assertEquals(300, Units.parse("300 FE/t"), 1e-9);
+        assertEquals(40, Units.parse("40rf/t"), 1e-9);
+        assertEquals(0, Units.parse("0"), 1e-9);
+        assertEquals(-1, Units.parse(""), 1e-9);
+        assertEquals(-1, Units.parse("abc"), 1e-9);
+        assertEquals(-1, Units.parse("-5"), 1e-9);
+        assertEquals(-1, Units.parse("k"), 1e-9);
+    }
 }

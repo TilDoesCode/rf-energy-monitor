@@ -118,6 +118,10 @@ public final class DemoDirector {
     private static void planSteps(Minecraft mc) {
         steps.clear();
         BaseGridScreen.suppressHover = true;
+        if (Boolean.getBoolean("gridwatch.demo.v06")) {
+            planV06(mc);
+            return;
+        }
         if (Boolean.getBoolean("gridwatch.demo.v05")) {
             planV05(mc);
             return;
@@ -365,6 +369,55 @@ public final class DemoDirector {
         tp(19.4, 0.0, -4.8, 46, 25);
         wait(40);
         shot("87_lever_side");
+        steps.add(mc::stop);
+    }
+
+    /** Shots for generator capacity (overview, device list sorted by capacity, block screen) and opening it through a wall. */
+    private static void planV06(Minecraft mc) {
+        act(() -> dev.gridwatch.client.ClientConfig.setDeviceSort(dev.gridwatch.data.DeviceSort.CAPACITY, true));
+        wait(300);
+        tp(1.5, 1, 3.5, 180, 20);
+        screen(() -> new MonitorScreen(DemoBuilder.monitor));
+        wait(40);
+        shot("a0_overview_capacity");
+        act(() -> current().selectTab(4));
+        wait(50);
+        shot("a1_devices_by_capacity");
+        screen(() -> new dev.gridwatch.client.BlockScreen(DemoBuilder.enteredGenerator, DemoBuilder.monitor, new MonitorScreen(DemoBuilder.monitor)));
+        wait(30);
+        shot("a2_block_entered");
+        screen(() -> new dev.gridwatch.client.BlockScreen(DemoBuilder.measuredGenerator, DemoBuilder.monitor, null));
+        wait(30);
+        shot("a3_block_measured");
+        act(() -> mc.setScreen(null));
+        act(() -> {
+            ItemStack analyzer = new ItemStack(ModRegistry.GRID_ANALYZER.get());
+            var server = mc.getSingleplayerServer();
+            server.execute(() -> server.getPlayerList().getPlayers().get(0).setItemInHand(InteractionHand.MAIN_HAND, analyzer));
+        });
+        tp(4.5, 1.0, 9.5, 180, 10);
+        act(() -> mc.options.keyShift.setDown(true));
+        wait(80);
+        shot("a4_xray_generator_hud");
+        act(() -> {
+            net.minecraft.core.BlockPos t = dev.gridwatch.client.XrayView.screenTarget();
+            if (t != null) mc.setScreen(new dev.gridwatch.client.BlockScreen(t, null, null));
+        });
+        wait(40);
+        shot("a5_block_through_wall");
+        act(() -> mc.setScreen(null));
+        act(() -> mc.options.keyShift.setDown(false));
+        act(() -> {
+            mc.options.guiScale().set(4);
+            mc.resizeDisplay();
+        });
+        screen(() -> new dev.gridwatch.client.BlockScreen(DemoBuilder.enteredGenerator, DemoBuilder.monitor, null));
+        wait(30);
+        shot("a6_block_guiscale4");
+        screen(() -> new MonitorScreen(DemoBuilder.monitor));
+        act(() -> current().selectTab(4));
+        wait(50);
+        shot("a7_devices_guiscale4");
         steps.add(mc::stop);
     }
 

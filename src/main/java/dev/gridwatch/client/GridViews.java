@@ -119,6 +119,16 @@ public final class GridViews {
             if (!Float.isNaN(fill)) c.rect(x, barY, x + w * Math.min(1, fill / 100f), barY + 5 * ts, Theme.STORAGE, Canvas.L_FILL);
             by = barY + 9 * ts;
         }
+        if (seg.producers > 0 && by + lh * 1.6f < y + h) {
+            String label = CapacityViews.utilisationLabel(seg);
+            c.text(c.fit(label, w * 0.6f, ts * 0.85f), x, by, Theme.MUTED, ts * 0.85f);
+            String src = CapacityViews.sources(seg);
+            c.textRight(c.fit(src, w - Math.min(c.textWidth(label, ts * 0.85f), w * 0.6f) - 10 * ts, ts * 0.75f), x + w, by + ts, Theme.MUTED, ts * 0.75f);
+            float barY = by + lh, u = seg.utilisation();
+            c.rect(x, barY, x + w, barY + 5 * ts, Theme.PANEL_HI, Canvas.L_PANEL);
+            if (!Float.isNaN(u)) c.rect(x, barY, x + w * Math.min(1, u / 100f), barY + 5 * ts, u > 95 ? Theme.WARN : Theme.PRODUCTION, Canvas.L_FILL);
+            by = barY + 9 * ts;
+        }
         String exchange = exchangeLine(snap, seg);
         if (!exchange.isEmpty() && by + lh < y + h) {
             c.text(c.fit(exchange, w, ts * 0.8f), x, by, Theme.FLOW, ts * 0.8f);

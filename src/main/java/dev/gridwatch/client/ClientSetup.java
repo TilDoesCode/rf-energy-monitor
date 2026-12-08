@@ -38,6 +38,18 @@ public final class ClientSetup {
             AnalyzerHud.clientTick();
         }
 
+        /** In the X-ray view sneak + use opens the block screen of the targeted block, also behind walls. */
+        @SubscribeEvent
+        public static void interact(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            if (!event.isUseItem() || mc.player == null || mc.screen != null || !mc.player.isShiftKeyDown() || !AnalyzerHud.holding(mc)) return;
+            net.minecraft.core.BlockPos target = XrayView.screenTarget();
+            if (target == null) return;
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            mc.setScreen(new BlockScreen(target, null, null));
+        }
+
         @SubscribeEvent
         public static void renderLevel(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
             BypassHighlighter.render(event);

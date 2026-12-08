@@ -47,7 +47,7 @@ public final class TrackedStrictEnergyHandler implements IStrictEnergyHandler {
         return delegate;
     }
 
-    static double joulesPerFe() {
+    public static double joulesPerFe() {
         double rate = IEnergyConversionHelper.INSTANCE.feConversion().getConversion();
         return rate > 0 ? rate : 1;
     }
