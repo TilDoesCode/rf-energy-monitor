@@ -26,7 +26,6 @@ public final class DemandData extends SavedData {
     }
 
     private final Map<GlobalPos, Entry> entries = new HashMap<>();
-    private long savedAt;
 
     public static DemandData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(DemandData::new, DemandData::load, null), NAME);
@@ -43,11 +42,9 @@ public final class DemandData extends SavedData {
         return e.stats;
     }
 
+    /** Marks the data for the next world save (the save itself only happens on autosave and shutdown). */
     public void touched(long now) {
-        if (now - savedAt >= 1200) {
-            savedAt = now;
-            setDirty();
-        }
+        setDirty();
     }
 
     public void remove(GlobalPos pos) {

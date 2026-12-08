@@ -66,6 +66,20 @@ Eingetragene und gemessene Werte werden in der Welt gespeichert und verfallen, w
 
 **Geräteliste sortieren:** Klick auf eine Spaltenüberschrift sortiert, ein zweiter Klick dreht die Richtung um. Die Sortierung wird pro Spieler gespeichert (`config/gridwatch-client.toml`) und schon auf dem Server angewandt.
 
+## Ø- und Spitzenverbrauch, Wiederanlauf-Plan
+Für jedes Gerät misst GridWatch den **Ø** und das **Max** über die **letzten 24 Betriebsstunden** (Verbraucher: Verbrauch, Erzeuger: Erzeugung; Speicher und Kabel nicht). Gezählt wird nur, solange das Netz des Geräts **versorgt** ist – Zeiten, in denen es aus, abgeworfen oder ohne Einspeisung war oder der Speicher des Netzes leer war, verschieben das Fenster nicht. So verfälscht ein Ausfall die Werte nicht. Max enthält auch das Auffüllen der internen Puffer einer Maschine – genau das passiert beim Wiederanlauf. Die Werte werden in der Welt gespeichert; in den Block-Details lassen sie sich zurücksetzen (z. B. nach einem Maschinen-Upgrade).
+
+Pro Netz: **Ø** = Summe der Geräte-Ø, **Spitze** = Summe der Geräte-Maxima (Bedarf, wenn alles gleichzeitig anläuft). Angezeigt in Übersicht (an den Kacheln Erzeugung/Verbrauch), Subnetz-Seite, Karten-Detailfeld, Geräteliste (Spalten *Jetzt*, *Ø*, *Max*, sortierbar), Analysator und Block-Details.
+
+**Wiederanlauf-Plan** (Controller → Lastabwurf): für jede Stufe L der Bedarf, wenn die Stufen 0…L laufen (dunkel Ø, hell Spitze), gegen die Erzeugungskapazität dieser Netze (weiße Linie) – inklusive eigener Generatoren von Subnetzen, die erst mit ihrer Stufe dazukommen. Hover zeigt die Netze der Stufe und eine Einschätzung: *sicher gemeinsam zuschaltbar* (Spitze passt), *nacheinander zuschalten* (nur Ø passt) oder *reicht nicht*.
+
+**Hinweis:** Gemessen wird, was tatsächlich ankommt. In einem unterversorgten Netz (Leitungen oder Generatoren schaffen weniger, als die Maschinen wollen) liegen Ø und Max entsprechend niedriger.
+
+## Lastabwurf-Modi
+- **Speicher** (bisher): Stufen werden unter einem Füllstand der Speicherblöcke abgeworfen (ohne Speicher: Erzeugung gegen Verbrauch).
+- **Kapazität**: Stufe L läuft nur, solange der erwartete Bedarf der Stufen 0…L höchstens X % der Erzeugungskapazität dieser Netze beträgt (Standard: L1 100 %, L2 95 %, L3 90 %, L4 80 %; Stufe 0 nie). Laufende Netze zählen mit max(Ø, aktuell), abgeworfene mit ihrem Ø – dadurch pendelt nichts. Abwurf sofort, Rückkehr erst unter *Grenze − Hysterese* und frühestens nach 30 s. Ohne bekannte Kapazität wird nichts abgeworfen.
+- **Beides**: Die strengere Entscheidung gewinnt – empfohlen mit Solar, da die Kapazität dort die Nennleistung ist und nachts fehlt.
+
 ## Werte pro Netz: Verbrauch, Zufluss, Abfluss, Speicher
 Jedes Netz (Hauptnetz und jedes Subnetz) zeigt **nur seine eigenen Geräte**: Erzeugung und Verbrauch der Geräte in genau diesem Abschnitt. Energie, die über Partitionen wandert, ist kein Verbrauch, sondern **Zufluss** bzw. **Abfluss** – gemessen am echten Durchfluss jeder Partition und pro Gegenstelle aufgeschlüsselt („↓ aus Hauptnetz 120 FE/t · ↑ an Werkstatt 30 FE/t“). Pendelt Energie über parallele Wege hin und her, wird pro Gegenstelle saldiert.
 

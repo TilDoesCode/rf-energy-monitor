@@ -158,7 +158,7 @@
   "gridwatch.shed.enabled": "Load shedding: ON",
   "gridwatch.shed.help": "When the storage level drops below a threshold, all subnets of that priority and higher are switched off. They come back once the level is above threshold + hysteresis. Without storage, subnets are shed one level at a time while consumption exceeds production.",
   "gridwatch.shed.hysteresis": "Hysteresis %%",
-  "gridwatch.shed.level": "Level %s below",
+  "gridwatch.shed.level": "Level %s",
   "gridwatch.shed.mode_balance": "Mode: production vs. consumption (no storage)",
   "gridwatch.shed.mode_storage": "Mode: storage level",
   "gridwatch.shed.never": "never",
@@ -319,7 +319,7 @@
   "gridwatch.analyzer.capacity.measured": "Capacity: %s (measured)",
   "gridwatch.analyzer.capacity.unknown": "Capacity: unknown so far",
   "gridwatch.analyzer.capacity_hint": "Sneak + right-click: enter capacity",
-  "gridwatch.devices.now": "Now FE/t",
+  "gridwatch.devices.now": "Now",
   "gridwatch.devices.avg": "Ø 24 h",
   "gridwatch.devices.max": "Max",
   "gridwatch.devices.stats_use": "Consumption Ø %s · max %s (24 h of operation)",
@@ -339,7 +339,7 @@
   "gridwatch.shed.mode.0": "Mode: storage",
   "gridwatch.shed.mode.1": "Mode: capacity",
   "gridwatch.shed.mode.2": "Mode: both",
-  "gridwatch.shed.why_both": "Storage says from %s · capacity says from %s – the stricter wins",
+  "gridwatch.shed.why_both": "Storage: %s · capacity: %s · the stricter one applies",
   "gridwatch.shed.why_capacity": "Decides by expected demand against generation capacity",
   "gridwatch.shed.thresholds_header": "Shed level when …",
   "gridwatch.shed.col_storage": "storage <",
@@ -351,5 +351,9 @@
   "gridwatch.plan.verdict_safe": "Safe to switch on together",
   "gridwatch.plan.verdict_stagger": "Fits on average – switch on one after another",
   "gridwatch.plan.verdict_short": "Not enough capacity even on average",
-  "gridwatch.plan.verdict_unknown": "Generation capacity unknown"
+  "gridwatch.plan.verdict_unknown": "Generation capacity unknown",
+  "gridwatch.shed.when": "Shed when",
+  "gridwatch.shed.from": "from level %s",
+  "gridwatch.shed.from_none": "nothing",
+  "gridwatch.stat.gen_avg": "Generation Ø %s"
 }

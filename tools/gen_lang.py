@@ -175,7 +175,7 @@ L = {
  "gridwatch.shed.help": ("When the storage level drops below a threshold, all subnets of that priority and higher are switched off. They come back once the level is above threshold + hysteresis. Without storage, subnets are shed one level at a time while consumption exceeds production.",
                          "Fällt der Speicherstand unter eine Schwelle, werden alle Subnetze dieser und höherer Prioritätsstufen abgeschaltet. Sie kommen zurück, sobald der Stand über Schwelle + Hysterese liegt. Ohne Speicher wird stufenweise abgeschaltet, solange der Verbrauch die Erzeugung übersteigt."),
  "gridwatch.shed.hysteresis": ("Hysteresis %%", "Hysterese %%"),
- "gridwatch.shed.level": ("Level %s below", "Stufe %s unter"),
+ "gridwatch.shed.level": ("Level %s", "Stufe %s"),
  "gridwatch.shed.mode_balance": ("Mode: production vs. consumption (no storage)", "Modus: Erzeugung vs. Verbrauch (kein Speicher)"),
  "gridwatch.shed.mode_storage": ("Mode: storage level", "Modus: Speicherstand"),
  "gridwatch.shed.never": ("never", "nie"),
@@ -344,7 +344,7 @@ L = {
  "gridwatch.analyzer.capacity.measured": ("Capacity: %s (measured)", "Kapazität: %s (gemessen)"),
  "gridwatch.analyzer.capacity.unknown": ("Capacity: unknown so far", "Kapazität: noch unbekannt"),
  "gridwatch.analyzer.capacity_hint": ("Sneak + right-click: enter capacity", "Schleichen + Rechtsklick: Kapazität eintragen"),
- "gridwatch.devices.now": ("Now FE/t", "Jetzt FE/t"),
+ "gridwatch.devices.now": ("Now", "Jetzt"),
  "gridwatch.devices.avg": ("Ø 24 h", "Ø 24 h"),
  "gridwatch.devices.max": ("Max", "Max"),
  "gridwatch.devices.stats_use": ("Consumption Ø %s · max %s (24 h of operation)", "Verbrauch Ø %s · max %s (24 Betriebsstunden)"),
@@ -364,7 +364,7 @@ L = {
  "gridwatch.shed.mode.0": ("Mode: storage", "Modus: Speicher"),
  "gridwatch.shed.mode.1": ("Mode: capacity", "Modus: Kapazität"),
  "gridwatch.shed.mode.2": ("Mode: both", "Modus: Beides"),
- "gridwatch.shed.why_both": ("Storage says from %s · capacity says from %s – the stricter wins", "Speicher: ab %s · Kapazität: ab %s – strengerer gewinnt"),
+ "gridwatch.shed.why_both": ("Storage: %s · capacity: %s · the stricter one applies", "Speicher: %s · Kapazität: %s · die strengere gilt"),
  "gridwatch.shed.why_capacity": ("Decides by expected demand against generation capacity", "Entscheidet nach erwartetem Bedarf gegen Erzeugungskapazität"),
  "gridwatch.shed.thresholds_header": ("Shed level when …", "Stufe abwerfen, wenn …"),
  "gridwatch.shed.col_storage": ("storage <", "Speicher <"),
@@ -377,6 +377,10 @@ L = {
  "gridwatch.plan.verdict_stagger": ("Fits on average – switch on one after another", "Passt im Mittel – nacheinander zuschalten"),
  "gridwatch.plan.verdict_short": ("Not enough capacity even on average", "Reicht auch im Mittel nicht"),
  "gridwatch.plan.verdict_unknown": ("Generation capacity unknown", "Erzeugungskapazität unbekannt"),
+ "gridwatch.shed.when": ("Shed when", "Abwerfen bei"),
+ "gridwatch.shed.from": ("from level %s", "ab Stufe %s"),
+ "gridwatch.shed.from_none": ("nothing", "nichts"),
+ "gridwatch.stat.gen_avg": ("Generation Ø %s", "Erzeugung Ø %s"),
 }
 out = os.path.join(os.path.dirname(__file__), "..", "src/main/resources/assets/gridwatch/lang")
 os.makedirs(out, exist_ok=True)

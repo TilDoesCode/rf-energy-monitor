@@ -453,17 +453,17 @@ public final class DemoDirector {
         wait(60);
         shot("b8_shed_capacity");
         act(() -> {
-            mc.options.guiScale().set(4);
+            mc.options.guiScale().set(2);
             mc.resizeDisplay();
         });
         screen(() -> new ControllerScreen(DemoBuilder.controller));
         act(() -> current().selectTab(5));
         wait(40);
-        shot("b9_shed_guiscale4");
+        shot("b9_shed_guiscale2");
         screen(() -> new MonitorScreen(DemoBuilder.monitor));
         act(() -> current().selectTab(4));
         wait(40);
-        shot("ba_devices_guiscale4");
+        shot("ba_devices_guiscale2");
         steps.add(mc::stop);
     }
 

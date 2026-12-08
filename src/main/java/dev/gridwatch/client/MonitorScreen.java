@@ -204,7 +204,7 @@ public class MonitorScreen extends BaseGridScreen {
             DeviceSort.CAPACITY};
     private static final String[] HEADS = {"gridwatch.devices.name", "gridwatch.devices.role", "gridwatch.devices.now", "gridwatch.devices.avg",
             "gridwatch.devices.max", "gridwatch.devices.stored", "gridwatch.devices.capacity"};
-    private static final float[] COL_START = {0, 0.31f, 0.43f, 0.52f, 0.61f, 0.70f, 0.85f};
+    private static final float[] COL_START = {0, 0.27f, 0.41f, 0.51f, 0.60f, 0.69f, 0.85f};
 
     /** Current rate in the device's main direction: generation for producers, charge/discharge for storage, else consumption. */
     static float nowRate(DeviceStat d) {

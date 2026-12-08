@@ -158,7 +158,7 @@
   "gridwatch.shed.enabled": "Lastabwurf: AN",
   "gridwatch.shed.help": "Fällt der Speicherstand unter eine Schwelle, werden alle Subnetze dieser und höherer Prioritätsstufen abgeschaltet. Sie kommen zurück, sobald der Stand über Schwelle + Hysterese liegt. Ohne Speicher wird stufenweise abgeschaltet, solange der Verbrauch die Erzeugung übersteigt.",
   "gridwatch.shed.hysteresis": "Hysterese %%",
-  "gridwatch.shed.level": "Stufe %s unter",
+  "gridwatch.shed.level": "Stufe %s",
   "gridwatch.shed.mode_balance": "Modus: Erzeugung vs. Verbrauch (kein Speicher)",
   "gridwatch.shed.mode_storage": "Modus: Speicherstand",
   "gridwatch.shed.never": "nie",
@@ -319,7 +319,7 @@
   "gridwatch.analyzer.capacity.measured": "Kapazität: %s (gemessen)",
   "gridwatch.analyzer.capacity.unknown": "Kapazität: noch unbekannt",
   "gridwatch.analyzer.capacity_hint": "Schleichen + Rechtsklick: Kapazität eintragen",
-  "gridwatch.devices.now": "Jetzt FE/t",
+  "gridwatch.devices.now": "Jetzt",
   "gridwatch.devices.avg": "Ø 24 h",
   "gridwatch.devices.max": "Max",
   "gridwatch.devices.stats_use": "Verbrauch Ø %s · max %s (24 Betriebsstunden)",
@@ -339,7 +339,7 @@
   "gridwatch.shed.mode.0": "Modus: Speicher",
   "gridwatch.shed.mode.1": "Modus: Kapazität",
   "gridwatch.shed.mode.2": "Modus: Beides",
-  "gridwatch.shed.why_both": "Speicher: ab %s · Kapazität: ab %s – strengerer gewinnt",
+  "gridwatch.shed.why_both": "Speicher: %s · Kapazität: %s · die strengere gilt",
   "gridwatch.shed.why_capacity": "Entscheidet nach erwartetem Bedarf gegen Erzeugungskapazität",
   "gridwatch.shed.thresholds_header": "Stufe abwerfen, wenn …",
   "gridwatch.shed.col_storage": "Speicher <",
@@ -351,5 +351,9 @@
   "gridwatch.plan.verdict_safe": "Sicher gemeinsam zuschaltbar",
   "gridwatch.plan.verdict_stagger": "Passt im Mittel – nacheinander zuschalten",
   "gridwatch.plan.verdict_short": "Reicht auch im Mittel nicht",
-  "gridwatch.plan.verdict_unknown": "Erzeugungskapazität unbekannt"
+  "gridwatch.plan.verdict_unknown": "Erzeugungskapazität unbekannt",
+  "gridwatch.shed.when": "Abwerfen bei",
+  "gridwatch.shed.from": "ab Stufe %s",
+  "gridwatch.shed.from_none": "nichts",
+  "gridwatch.stat.gen_avg": "Erzeugung Ø %s"
 }

@@ -104,10 +104,7 @@ public final class GridViews {
             float tx = x + col * (tileW + pad), ty = y + row * (tileH + pad);
             c.rect(tx, ty, tx + tileW, ty + tileH, Theme.PANEL_HI, Canvas.L_PANEL);
             c.rect(tx, ty, tx + 2 * ts, ty + tileH, colors[i], Canvas.L_FILL);
-            String sub = i < 2 ? (i == 0 ? genSub(seg) : useSub(seg)) : null;
-            float subW = sub == null ? 0 : Math.min(c.textWidth(sub, ts * 0.65f), tileW * 0.55f) + 4 * ts;
-            c.text(c.fit(tiles[i][0], tileW - 8 * ts - subW, ts * 0.85f), tx + 6 * ts, ty + 4 * ts, Theme.MUTED, ts * 0.85f);
-            if (sub != null) c.textRight(c.fit(sub, tileW * 0.55f, ts * 0.65f), tx + tileW - 4 * ts, ty + 4.8f * ts, Theme.MUTED, ts * 0.65f);
+            c.text(c.fit(tiles[i][0], tileW - 8 * ts, ts * 0.85f), tx + 6 * ts, ty + 4 * ts, Theme.MUTED, ts * 0.85f);
             c.text(c.fit(tiles[i][1], tileW - 8 * ts, ts * 1.25f), tx + 6 * ts, ty + 4 * ts + lh, Theme.TEXT, ts * 1.25f);
         }
         float by = y + rows * (tileH + pad);
@@ -122,6 +119,7 @@ public final class GridViews {
             if (!Float.isNaN(fill)) c.rect(x, barY, x + w * Math.min(1, fill / 100f), barY + 5 * ts, Theme.STORAGE, Canvas.L_FILL);
             by = barY + 9 * ts;
         }
+        if (by + lh < y + h) by = demandRow(c, seg, x, by, w, ts);
         if (seg.producers > 0 && by + lh * 1.6f < y + h) by = utilisationRow(c, seg, x, by, w, ts);
         String exchange = exchangeLine(snap, seg);
         if (!exchange.isEmpty() && by + lh < y + h) {
@@ -171,10 +169,7 @@ public final class GridViews {
             float tx = x + col * (tileW + pad), ty = y + row * (tileH + pad);
             c.rect(tx, ty, tx + tileW, ty + tileH, Theme.PANEL_HI, Canvas.L_PANEL);
             c.rect(tx, ty, tx + 2 * ts, ty + tileH, colors[i], Canvas.L_FILL);
-            String sub = i < 2 ? (i == 0 ? genSub(seg) : useSub(seg)) : null;
-            float subW = sub == null ? 0 : Math.min(c.textWidth(sub, ts * 0.65f), tileW * 0.55f) + 4 * ts;
-            c.text(c.fit(tiles[i][0], tileW - 8 * ts - subW, ts * 0.85f), tx + 6 * ts, ty + 4 * ts, Theme.MUTED, ts * 0.85f);
-            if (sub != null) c.textRight(c.fit(sub, tileW * 0.55f, ts * 0.65f), tx + tileW - 4 * ts, ty + 4.8f * ts, Theme.MUTED, ts * 0.65f);
+            c.text(c.fit(tiles[i][0], tileW - 8 * ts, ts * 0.85f), tx + 6 * ts, ty + 4 * ts, Theme.MUTED, ts * 0.85f);
             c.text(c.fit(tiles[i][1], tileW - 8 * ts, ts * 1.25f), tx + 6 * ts, ty + 4 * ts + lh, Theme.TEXT, ts * 1.25f);
         }
         float by = y + rows * (tileH + pad);
@@ -189,6 +184,7 @@ public final class GridViews {
             if (!Float.isNaN(fill)) c.rect(x, barY, x + w * Math.min(1, fill / 100f), barY + 5 * ts, Theme.STORAGE, Canvas.L_FILL);
             by = barY + 9 * ts;
         }
+        if (by + lh < y + h) by = demandRow(c, seg, x, by, w, ts);
         if (seg.producers > 0 && by + lh * 1.6f < y + h) by = utilisationRow(c, seg, x, by, w, ts);
         if (snap.segments.size() > 1 && by + lh * 2.4f < y + h) {
             by = shareBar(c, snap, x, by, w, ts) + 2 * ts;
@@ -241,14 +237,16 @@ public final class GridViews {
         return ly + 8 * ts;
     }
 
-    /** "Ø 340 · ▲ 820" for the consumption tile: Ø and peak (all at once) over the last 24 h of operation. */
-    public static String useSub(SegmentStat s) {
-        if (s.consumers + s.others == 0 && s.demandAvg <= 0) return null;
-        return "Ø " + Units.compact(s.demandAvg) + " · ▲ " + Units.compact(s.demandPeak);
-    }
-
-    public static String genSub(SegmentStat s) {
-        return s.producers == 0 ? null : "Ø " + Units.compact(s.genAvg);
+    /** "Demand Ø 340 · peak 820 FE/t · generation Ø 1.2k FE/t" (24 h of operation); returns the y below it. */
+    private static float demandRow(Canvas c, SegmentStat s, float x, float by, float w, float ts) {
+        boolean use = s.consumers + s.others > 0, gen = s.producers > 0;
+        if (!use && !gen) return by;
+        String left = use ? t("gridwatch.stat.demand_line", Units.compact(s.demandAvg), Units.rate(s.demandPeak)) : "";
+        String right = gen ? t("gridwatch.stat.gen_avg", Units.rate(s.genAvg)) : "";
+        float rw = c.textWidth(right, ts * 0.8f);
+        if (use) c.text(c.fit(left, w - rw - 12 * ts, ts * 0.8f), x, by, Theme.CONSUMPTION, ts * 0.8f);
+        if (gen) c.textRight(right, x + w, by, Theme.PRODUCTION, ts * 0.8f);
+        return by + 10 * ts;
     }
 
     /** "storage blocks X · generators Y · cables Z" for the buffers that are present. */

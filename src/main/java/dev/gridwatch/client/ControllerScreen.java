@@ -284,7 +284,7 @@ public class ControllerScreen extends MonitorScreen {
         restartPlan(c, snap, x, fy, lw, top + h - 30 - fy, mx, my);
         float fx = left + w / 2f + 4;
         c.text(GridViews.t("gridwatch.controller.name"), fx, y + 24, Theme.MUTED, 0.8f);
-        c.text(GridViews.t("gridwatch.shed.thresholds_header"), fx, y + 54, Theme.MUTED, 0.75f);
+        c.text(GridViews.t("gridwatch.shed.when"), fx + 12, y + 54, Theme.MUTED, 0.7f);
         if (shedMode != 1) c.text(GridViews.t("gridwatch.shed.col_storage"), fx + storageColumn(), y + 54, Theme.STORAGE, 0.65f);
         if (shedMode != 0) c.text(GridViews.t("gridwatch.shed.col_capacity"), fx + capacityColumn(), y + 54, Theme.PRODUCTION, 0.65f);
         for (int i = 0; i < 5; i++) {
@@ -312,7 +312,7 @@ public class ControllerScreen extends MonitorScreen {
     }
 
     private static String fromText(int from) {
-        return from >= 5 ? "–" : String.valueOf(from);
+        return from >= 5 ? GridViews.t("gridwatch.shed.from_none") : GridViews.t("gridwatch.shed.from", from);
     }
 
     /**
